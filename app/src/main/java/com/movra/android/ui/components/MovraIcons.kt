@@ -18,11 +18,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Authored line icons. One 24-unit grid, one 2dp round-cap stroke. */
 enum class MovraIcon {
     Back, Download, Check, Close, LogOut, Retry, File, Image, Video, Mic, Music,
-    Alert, ChevronRight, Lock, Mail, Chat, Play, Pause
+    Alert, ChevronRight, Lock, Mail, Chat, Play, Pause, Settings
 }
 
 @Composable
@@ -168,6 +170,15 @@ fun MovraIcon(
                 MovraIcon.Pause -> {
                     roundRect(7f, 5f, 3.4f, 14f, 1.2f, fill = true)
                     roundRect(13.6f, 5f, 3.4f, 14f, 1.2f, fill = true)
+                }
+                MovraIcon.Settings -> {
+                    circle(12f, 12f, 3f)
+                    for (i in 0 until 8) {
+                        val angle = i * (Math.PI / 4)
+                        val c = cos(angle).toFloat()
+                        val s = sin(angle).toFloat()
+                        line(12f + c * 6f, 12f + s * 6f, 12f + c * 8.5f, 12f + s * 8.5f)
+                    }
                 }
             }
         }

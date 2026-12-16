@@ -40,6 +40,7 @@ import com.movra.android.ui.AuthScreen
 import com.movra.android.ui.ChatListScreen
 import com.movra.android.ui.ChatScreen
 import com.movra.android.ui.DownloadsScreen
+import com.movra.android.ui.SettingsScreen
 import com.movra.android.ui.theme.MovraTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -127,6 +128,7 @@ class MainActivity : ComponentActivity() {
                         val updateState by updateViewModel.state.collectAsState()
                         LaunchedEffect(Unit) { updateViewModel.check() }
                         var showDownloads by remember { mutableStateOf(false) }
+                        var showSettings by remember { mutableStateOf(false) }
                         var askedNotifPerm by remember { mutableStateOf(false) }
                         var restoredPending by remember { mutableStateOf(false) }
 
@@ -162,6 +164,18 @@ class MainActivity : ComponentActivity() {
                                 onCheckUpdate = { updateViewModel.check(force = true) },
                                 onDownloadUpdate = { updateViewModel.download(this@MainActivity) },
                                 onRetryUpdate = { updateViewModel.retry(this@MainActivity) },
+                                onOpenSettings = {
+                                    showDownloads = false
+                                    showSettings = true
+                                },
+                            )
+                        } else if (showSettings) {
+                            SettingsScreen(
+                                updateState = updateState,
+                                onCheckUpdate = { updateViewModel.check(force = true) },
+                                onDownloadUpdate = { updateViewModel.download(this@MainActivity) },
+                                onRetryUpdate = { updateViewModel.retry(this@MainActivity) },
+                                onBack = { showSettings = false },
                             )
                         } else if (selected == null) {
                             ChatListScreen(
@@ -169,6 +183,7 @@ class MainActivity : ComponentActivity() {
                                 onChatSelected = { selectedChatId = it },
                                 onLogout = doLogout,
                                 onOpenDownloads = { showDownloads = true },
+                                onOpenSettings = { showSettings = true },
                                 updateState = updateState,
                                 onDownloadUpdate = { updateViewModel.download(this@MainActivity) },
                                 onRetryUpdate = { updateViewModel.retry(this@MainActivity) },

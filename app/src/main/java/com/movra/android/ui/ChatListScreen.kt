@@ -56,6 +56,7 @@ fun ChatListScreen(
     onChatSelected: (Long) -> Unit,
     onLogout: () -> Unit,
     onOpenDownloads: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     updateState: AppUpdateState = AppUpdateState.Idle,
     onDownloadUpdate: () -> Unit = {},
     onRetryUpdate: () -> Unit = {},
@@ -70,6 +71,7 @@ fun ChatListScreen(
         onChatSelected = onChatSelected,
         onLogout = onLogout,
         onOpenDownloads = onOpenDownloads,
+        onOpenSettings = onOpenSettings,
         onRetry = { viewModel.load() },
         updateState = updateState,
         onDownloadUpdate = onDownloadUpdate,
@@ -85,6 +87,7 @@ internal fun ChatListContent(
     onChatSelected: (Long) -> Unit,
     onLogout: () -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     onRetry: () -> Unit,
     updateState: AppUpdateState = AppUpdateState.Idle,
     onDownloadUpdate: () -> Unit = {},
@@ -106,6 +109,7 @@ internal fun ChatListContent(
         ) {
             ChatListTopBar(
                 onOpenDownloads = onOpenDownloads,
+                onOpenSettings = onOpenSettings,
                 onLogout = onLogout,
             )
             ChatListHeader(
@@ -174,6 +178,7 @@ internal fun ChatListContent(
 @Composable
 private fun ChatListTopBar(
     onOpenDownloads: () -> Unit,
+    onOpenSettings: () -> Unit,
     onLogout: () -> Unit,
 ) {
     Row(
@@ -196,6 +201,17 @@ private fun ChatListTopBar(
             MovraIcon(MovraIcon.Download, contentDescription = null, size = 18.dp)
             Spacer(modifier = Modifier.width(6.dp))
             Text(text = "Downloads", style = MaterialTheme.typography.labelLarge)
+        }
+        IconButton(
+            onClick = onOpenSettings,
+            modifier = Modifier.size(48.dp),
+        ) {
+            MovraIcon(
+                icon = MovraIcon.Settings,
+                contentDescription = "Settings",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                size = 22.dp,
+            )
         }
         IconButton(
             onClick = onLogout,

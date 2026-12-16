@@ -80,6 +80,55 @@ private fun installApk(context: Context, apkPath: String): InstallOutcome {
     }
 }
 
+/** Update row/card used in Settings. Shows version + Check when idle. */
+@Composable
+internal fun AppUpdateSection(
+    state: AppUpdateState,
+    currentVersion: String,
+    onCheck: () -> Unit,
+    onDownload: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (state is AppUpdateState.Idle) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "App update",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = "Version $currentVersion",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(
+                onClick = onCheck,
+                shape = MaterialTheme.shapes.small,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(text = "Check", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    } else {
+        AppUpdateBanner(
+            state = state,
+            onDownload = onDownload,
+            onRetry = onRetry,
+            modifier = modifier,
+        )
+    }
+}
+
 /** Compact update card shown at the top of the chat list. */
 @Composable
 internal fun AppUpdateBanner(

@@ -57,6 +57,7 @@ fun DownloadsScreen(
     onCheckUpdate: () -> Unit = {},
     onDownloadUpdate: () -> Unit = {},
     onRetryUpdate: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
@@ -71,6 +72,7 @@ fun DownloadsScreen(
         onCheckUpdate = onCheckUpdate,
         onDownloadUpdate = onDownloadUpdate,
         onRetryUpdate = onRetryUpdate,
+        onOpenSettings = onOpenSettings,
         modifier = modifier,
     )
 }
@@ -84,6 +86,7 @@ internal fun DownloadsContent(
     onCheckUpdate: () -> Unit = {},
     onDownloadUpdate: () -> Unit = {},
     onRetryUpdate: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -101,6 +104,7 @@ internal fun DownloadsContent(
             DownloadsTopBar(
                 count = records.size,
                 onBack = onBack,
+                onOpenSettings = onOpenSettings,
             )
             HorizontalDivider(
                 thickness = Dp.Hairline,
@@ -156,54 +160,7 @@ internal fun DownloadsContent(
 }
 
 @Composable
-private fun AppUpdateSection(
-    state: AppUpdateState,
-    currentVersion: String,
-    onCheck: () -> Unit,
-    onDownload: () -> Unit,
-    onRetry: () -> Unit,
-) {
-    if (state is AppUpdateState.Idle) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "App update",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = "Version $currentVersion",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            TextButton(
-                onClick = onCheck,
-                shape = MaterialTheme.shapes.small,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Text(text = "Check", style = MaterialTheme.typography.labelLarge)
-            }
-        }
-    } else {
-        AppUpdateBanner(
-            state = state,
-            onDownload = onDownload,
-            onRetry = onRetry,
-            modifier = Modifier.padding(vertical = 4.dp),
-        )
-    }
-}
-
-@Composable
-private fun DownloadsTopBar(count: Int, onBack: () -> Unit) {
+private fun DownloadsTopBar(count: Int, onBack: () -> Unit, onOpenSettings: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -236,6 +193,17 @@ private fun DownloadsTopBar(count: Int, onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+        IconButton(
+            onClick = onOpenSettings,
+            modifier = Modifier.size(48.dp),
+        ) {
+            MovraIcon(
+                icon = MovraIcon.Settings,
+                contentDescription = "Settings",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                size = 22.dp,
+            )
         }
     }
 }
