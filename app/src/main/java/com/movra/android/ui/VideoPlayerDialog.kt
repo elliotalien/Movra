@@ -7,17 +7,25 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,11 +41,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.movra.android.ui.components.MovraIcon
+import kotlinx.coroutines.delay
 import java.io.File
+import java.util.Locale
 
 /**
  * Plays a downloaded video inside the app with the platform player.
- * Tap the video to pause or resume. Falls back to an external app on error.
+ * Tap the video to show or hide the controls. Controls auto-hide while playing.
  */
 @Composable
 internal fun VideoPlayerDialog(
@@ -53,6 +63,53 @@ internal fun VideoPlayerDialog(
     var playing by remember(uriString) { mutableStateOf(false) }
     var finished by remember(uriString) { mutableStateOf(false) }
     var videoView by remember(uriString) { mutableStateOf<VideoView?>(null) }
+    var controlsVisible by remember(uriString) { mutableStateOf(true) }
+    var positionMs by remember(uriString) { mutableStateOf(0L) }
+    var durationMs by remember(uriString) { mutableStateOf(0L) }
+    var seeking by remember(uriString) { mutableStateOf(false) }
+
+    // Poll playback position while the dialog is open.
+    LaunchedEffect(videoView, prepared, error) {
+        val view = videoView ?: return@LaunchedEffect
+        while (true) {
+            if (prepared && error == null) {
+                val duration = view.duration
+                if (duration > 0) durationMs = duration.toLong()
+                if (!seeking) {
+                    positionMs = view.currentPosition.coerceAtLeast(0).toLong()
+                }
+            }
+            delay(250)
+        }
+    }
+
+    // Hide the controls after a short time while the video plays.
+    LaunchedEffect(controlsVisible, playing, prepared) {
+        if (controlsVisible && playing && prepared) {
+            delay(3000)
+            controlsVisible = false
+        }
+    }
+
+    fun togglePlayPause() {
+        val view = videoView ?: return
+        if (finished) {
+            view.seekTo(0)
+            view.start()
+            positionMs = 0L
+            finished = false
+            playing = true
+            return
+        }
+        if (view.isPlaying) {
+            view.pause()
+            playing = false
+        } else {
+            view.start()
+            playing = true
+        }
+        controlsVisible = true
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -76,10 +133,12 @@ internal fun VideoPlayerDialog(
                             prepared = true
                             start()
                             playing = true
+                            controlsVisible = true
                         }
                         setOnCompletionListener {
                             playing = false
                             finished = true
+                            controlsVisible = true
                         }
                         setOnErrorListener { _, _, _ ->
                             error = "This video cannot be played on this device."
@@ -95,8 +154,8 @@ internal fun VideoPlayerDialog(
                 },
             )
 
-            // Tap anywhere on the video to pause or resume.
-            if (prepared && error == null && !finished) {
+            // Tap anywhere on the video to show or hide the controls.
+            if (prepared && error == null) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -104,36 +163,85 @@ internal fun VideoPlayerDialog(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) {
-                            val view = videoView ?: return@clickable
-                            if (view.isPlaying) {
-                                view.pause()
-                                playing = false
-                            } else {
-                                view.start()
-                                playing = true
-                            }
+                            controlsVisible = !controlsVisible
                         },
                 )
             }
 
-            if (prepared && error == null && !playing && !finished) {
+            if (prepared && error == null && (!playing || finished) && (controlsVisible || finished)) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .size(64.dp)
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.55f))
-                        .clickable {
-                            videoView?.start()
-                            playing = true
-                        },
+                        .clickable { togglePlayPause() },
                     contentAlignment = Alignment.Center,
                 ) {
                     MovraIcon(
                         icon = MovraIcon.Play,
-                        contentDescription = "Play",
+                        contentDescription = if (finished) "Replay" else "Play",
                         size = 28.dp,
                         tint = Color.White,
+                    )
+                }
+            }
+
+            if (prepared && error == null && controlsVisible) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .navigationBarsPadding()
+                        .padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = { togglePlayPause() },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        MovraIcon(
+                            icon = if (playing && !finished) MovraIcon.Pause else MovraIcon.Play,
+                            contentDescription = if (playing && !finished) "Pause" else "Play",
+                            tint = Color.White,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Slider(
+                        value = if (durationMs > 0) {
+                            (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        },
+                        onValueChange = { fraction ->
+                            seeking = true
+                            if (durationMs > 0) {
+                                positionMs = (fraction * durationMs).toLong()
+                            }
+                        },
+                        onValueChangeFinished = {
+                            val view = videoView
+                            if (view != null && durationMs > 0) {
+                                view.seekTo(positionMs.toInt())
+                                if (finished && positionMs < durationMs) {
+                                    finished = false
+                                }
+                            }
+                            seeking = false
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = Color.White,
+                            inactiveTrackColor = Color.White.copy(alpha = 0.3f),
+                        ),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "${formatTime(positionMs)} / ${formatTime(durationMs)}",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
                     )
                 }
             }
@@ -182,5 +290,17 @@ internal fun VideoPlayerDialog(
                 }
             }
         }
+    }
+}
+
+private fun formatTime(ms: Long): String {
+    val totalSeconds = (ms.coerceAtLeast(0) / 1000)
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) {
+        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.US, "%d:%02d", minutes, seconds)
     }
 }
