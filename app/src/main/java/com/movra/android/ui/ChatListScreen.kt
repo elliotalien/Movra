@@ -54,7 +54,6 @@ import java.util.Locale
 fun ChatListScreen(
     viewModel: ChatListViewModel,
     onChatSelected: (Long) -> Unit,
-    onLogout: () -> Unit,
     onOpenDownloads: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     updateState: AppUpdateState = AppUpdateState.Idle,
@@ -69,7 +68,6 @@ fun ChatListScreen(
         chats = chats,
         error = error,
         onChatSelected = onChatSelected,
-        onLogout = onLogout,
         onOpenDownloads = onOpenDownloads,
         onOpenSettings = onOpenSettings,
         onRetry = { viewModel.load() },
@@ -85,7 +83,6 @@ internal fun ChatListContent(
     chats: List<ChatListItem>,
     error: String?,
     onChatSelected: (Long) -> Unit,
-    onLogout: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenSettings: () -> Unit = {},
     onRetry: () -> Unit,
@@ -110,7 +107,6 @@ internal fun ChatListContent(
             ChatListTopBar(
                 onOpenDownloads = onOpenDownloads,
                 onOpenSettings = onOpenSettings,
-                onLogout = onLogout,
             )
             ChatListHeader(
                 chatCount = chats.size,
@@ -179,7 +175,6 @@ internal fun ChatListContent(
 private fun ChatListTopBar(
     onOpenDownloads: () -> Unit,
     onOpenSettings: () -> Unit,
-    onLogout: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -209,17 +204,6 @@ private fun ChatListTopBar(
             MovraIcon(
                 icon = MovraIcon.Settings,
                 contentDescription = "Settings",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                size = 22.dp,
-            )
-        }
-        IconButton(
-            onClick = onLogout,
-            modifier = Modifier.size(48.dp),
-        ) {
-            MovraIcon(
-                icon = MovraIcon.LogOut,
-                contentDescription = "Log out",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 size = 22.dp,
             )

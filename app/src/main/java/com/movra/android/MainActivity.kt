@@ -175,13 +175,16 @@ class MainActivity : ComponentActivity() {
                                 onCheckUpdate = { updateViewModel.check(force = true) },
                                 onDownloadUpdate = { updateViewModel.download(this@MainActivity) },
                                 onRetryUpdate = { updateViewModel.retry(this@MainActivity) },
+                                onLogout = {
+                                    showSettings = false
+                                    doLogout()
+                                },
                                 onBack = { showSettings = false },
                             )
                         } else if (selected == null) {
                             ChatListScreen(
                                 viewModel = chatListViewModel,
                                 onChatSelected = { selectedChatId = it },
-                                onLogout = doLogout,
                                 onOpenDownloads = { showDownloads = true },
                                 onOpenSettings = { showSettings = true },
                                 updateState = updateState,
