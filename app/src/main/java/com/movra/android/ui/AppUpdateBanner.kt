@@ -39,6 +39,7 @@ import androidx.core.content.FileProvider
 import com.movra.android.domain.AppUpdateState
 import com.movra.android.domain.MediaMapper
 import com.movra.android.ui.components.MovraIcon
+import com.movra.android.ui.components.MovraSpinner
 
 private enum class InstallOutcome { STARTED, NEEDS_PERMISSION, FAILED }
 
@@ -121,6 +122,20 @@ internal fun AppUpdateBanner(
             Column(modifier = Modifier.weight(1f)) {
                 when (state) {
                     AppUpdateState.Idle -> Unit
+                    AppUpdateState.Checking -> {
+                        Text(
+                            text = "Checking for updates",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    AppUpdateState.UpToDate -> {
+                        Text(
+                            text = "You have the latest version",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                     is AppUpdateState.Available -> {
                         Text(
                             text = "Update available",
@@ -195,6 +210,12 @@ internal fun AppUpdateBanner(
                 }
             }
             when (state) {
+                AppUpdateState.Checking -> {
+                    MovraSpinner(
+                        size = 20.dp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 is AppUpdateState.Available -> {
                     BannerAction("Update", onDownload)
                 }
@@ -210,6 +231,9 @@ internal fun AppUpdateBanner(
                 }
                 is AppUpdateState.Failed -> {
                     BannerAction("Retry", onRetry)
+                }
+                AppUpdateState.UpToDate -> {
+                    BannerAction("Check", onRetry)
                 }
                 else -> Unit
             }

@@ -26,6 +26,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,7 +38,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.movra.android.BuildConfig
 import com.movra.android.data.DownloadHistoryStore
+import com.movra.android.domain.AppUpdateState
 import com.movra.android.domain.DownloadRecord
 import com.movra.android.domain.MediaMapper
 import com.movra.android.ui.components.MovraEmptyState
@@ -50,6 +53,10 @@ import java.util.Locale
 fun DownloadsScreen(
     store: DownloadHistoryStore,
     onBack: () -> Unit,
+    updateState: AppUpdateState = AppUpdateState.Idle,
+    onCheckUpdate: () -> Unit = {},
+    onDownloadUpdate: () -> Unit = {},
+    onRetryUpdate: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
@@ -60,6 +67,10 @@ fun DownloadsScreen(
         records = records,
         onBack = onBack,
         onOpenRecord = { record -> openSavedMedia(context, record.savedUri, mimeFromName(record.name)) },
+        updateState = updateState,
+        onCheckUpdate = onCheckUpdate,
+        onDownloadUpdate = onDownloadUpdate,
+        onRetryUpdate = onRetryUpdate,
         modifier = modifier,
     )
 }
@@ -69,6 +80,10 @@ internal fun DownloadsContent(
     records: List<DownloadRecord>,
     onBack: () -> Unit,
     onOpenRecord: (DownloadRecord) -> Unit,
+    updateState: AppUpdateState = AppUpdateState.Idle,
+    onCheckUpdate: () -> Unit = {},
+    onDownloadUpdate: () -> Unit = {},
+    onRetryUpdate: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -86,6 +101,17 @@ internal fun DownloadsContent(
             DownloadsTopBar(
                 count = records.size,
                 onBack = onBack,
+            )
+            HorizontalDivider(
+                thickness = Dp.Hairline,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+            AppUpdateSection(
+                state = updateState,
+                currentVersion = BuildConfig.VERSION_NAME,
+                onCheck = onCheckUpdate,
+                onDownload = onDownloadUpdate,
+                onRetry = onRetryUpdate,
             )
             HorizontalDivider(
                 thickness = Dp.Hairline,
@@ -126,6 +152,53 @@ internal fun DownloadsContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AppUpdateSection(
+    state: AppUpdateState,
+    currentVersion: String,
+    onCheck: () -> Unit,
+    onDownload: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    if (state is AppUpdateState.Idle) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "App update",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = "Version $currentVersion",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(
+                onClick = onCheck,
+                shape = MaterialTheme.shapes.small,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(text = "Check", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    } else {
+        AppUpdateBanner(
+            state = state,
+            onDownload = onDownload,
+            onRetry = onRetry,
+            modifier = Modifier.padding(vertical = 4.dp),
+        )
     }
 }
 

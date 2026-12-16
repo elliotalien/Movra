@@ -26,6 +26,8 @@ data class AppRelease(
 
 sealed interface AppUpdateState {
     data object Idle : AppUpdateState
+    data object Checking : AppUpdateState
+    data object UpToDate : AppUpdateState
     data class Available(val release: AppRelease) : AppUpdateState
     data class Downloading(
         val release: AppRelease,
@@ -204,18 +206,26 @@ class AppUpdateViewModel(
         if (!force && checked) return
         if (_state.value is AppUpdateState.Downloading || _state.value is AppUpdateState.Ready) return
         checked = true
+        val manual = force
+        if (manual) _state.value = AppUpdateState.Checking
         viewModelScope.launch {
             try {
                 val release = fetcher.fetch()
                 if (release != null && AppUpdateParser.isNewer(release.versionName, currentVersion)) {
                     _state.value = AppUpdateState.Available(release)
+                } else if (manual) {
+                    _state.value = AppUpdateState.UpToDate
                 } else if (_state.value !is AppUpdateState.Available) {
                     _state.value = AppUpdateState.Idle
                 }
-            } catch (e: IOException) {
-                // Silent on automatic checks; the banner only shows real updates.
             } catch (e: Exception) {
-                // Malformed release data should not crash the app.
+                if (manual) {
+                    _state.value = AppUpdateState.Failed(
+                        "Could not check for updates. Check your connection.",
+                        null,
+                    )
+                }
+                // Automatic checks stay silent; the banner only shows real updates.
             }
         }
     }
@@ -260,7 +270,7 @@ class AppUpdateViewModel(
         } else {
             _state.value = AppUpdateState.Idle
             checked = false
-            check()
+            check(force = true)
         }
     }
 }

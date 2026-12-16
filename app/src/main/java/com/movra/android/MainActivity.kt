@@ -157,7 +157,11 @@ class MainActivity : ComponentActivity() {
                         if (showDownloads) {
                             DownloadsScreen(
                                 store = historyStore,
-                                onBack = { showDownloads = false }
+                                onBack = { showDownloads = false },
+                                updateState = updateState,
+                                onCheckUpdate = { updateViewModel.check(force = true) },
+                                onDownloadUpdate = { updateViewModel.download(this@MainActivity) },
+                                onRetryUpdate = { updateViewModel.retry(this@MainActivity) },
                             )
                         } else if (selected == null) {
                             ChatListScreen(
