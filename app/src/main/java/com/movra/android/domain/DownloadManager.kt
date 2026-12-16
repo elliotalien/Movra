@@ -13,7 +13,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.drinkless.tdlib.TdApi
 import java.io.File
 
@@ -24,7 +26,8 @@ data class DownloadState(
     val status: DownloadStatus,
     val downloadedBytes: Long = 0L,
     val totalBytes: Long = 0L,
-    val error: String? = null
+    val error: String? = null,
+    val localPath: String? = null
 )
 
 data class DownloadRecord(
@@ -52,6 +55,35 @@ class DownloadManager(
 ) {
     /** Set by the visible chat screen so retry-refreshes update its bubbles. */
     var onMessageRefreshed: ((chatId: Long, messageId: Long) -> Unit)? = null
+
+    /** The saved MediaStore URI for a file, if it was downloaded before. */
+    fun savedUri(chatId: Long, messageId: Long, fileId: Int): String? =
+        savedUriFor(chatId, messageId, fileId)
+
+    /**
+     * Starts the download (if needed) and waits for TDLib to create the local
+     * file. The path is playable while the download is still running.
+     */
+    suspend fun playablePath(
+        chatId: Long,
+        messageId: Long,
+        fileId: Int,
+        displayName: String,
+        mimeType: String,
+        kind: SaveKind
+    ): String? {
+        enqueue(chatId, messageId, fileId, displayName, mimeType, kind)
+        _states.value[fileId]?.localPath?.let { return it }
+        return withTimeoutOrNull(STREAM_WAIT_MS) {
+            states.first { map ->
+                val state = map[fileId]
+                state == null ||
+                    state.localPath != null ||
+                    state.status == DownloadStatus.FAILED ||
+                    state.status == DownloadStatus.CANCELLED
+            }[fileId]?.localPath
+        }
+    }
     private data class Job(
         val chatId: Long,
         val messageId: Long,
@@ -181,6 +213,7 @@ class DownloadManager(
         val state = _states.value[file.id] ?: return
         if (state.status == DownloadStatus.CANCELLED || state.status == DownloadStatus.DONE) return
         val local = file.local
+        val localPath = local?.path?.takeIf { it.isNotEmpty() } ?: state.localPath
         val total = when {
             file.size > 0 -> file.size
             file.expectedSize > 0 -> file.expectedSize
@@ -191,7 +224,8 @@ class DownloadManager(
                 state.copy(
                     status = DownloadStatus.DOWNLOADING,
                     downloadedBytes = local.downloadedSize,
-                    totalBytes = total
+                    totalBytes = total,
+                    localPath = localPath
                 )
             )
             finishDownload(job, file)
@@ -199,7 +233,8 @@ class DownloadManager(
             setState(
                 state.copy(
                     downloadedBytes = local?.downloadedSize ?: state.downloadedBytes,
-                    totalBytes = total
+                    totalBytes = total,
+                    localPath = localPath
                 )
             )
         }
@@ -218,6 +253,13 @@ class DownloadManager(
                         TdApi.DownloadFile(fileId, PRIORITY, 0L, 0L, false)
                     )
                     val local = file.local
+                    val localPath = local?.path?.takeIf { it.isNotEmpty() }
+                    if (localPath != null) {
+                        val current = _states.value[fileId]
+                        if (current != null && current.status == DownloadStatus.DOWNLOADING && current.localPath != localPath) {
+                            setState(current.copy(localPath = localPath))
+                        }
+                    }
                     if (local?.isDownloadingCompleted == true && !local.path.isNullOrEmpty()) {
                         finishDownload(job, file)
                     }
@@ -262,7 +304,8 @@ class DownloadManager(
                         fileId = job.fileId,
                         status = DownloadStatus.DONE,
                         downloadedBytes = total,
-                        totalBytes = total
+                        totalBytes = total,
+                        localPath = _states.value[job.fileId]?.localPath ?: local.path?.takeIf { it.isNotEmpty() }
                     )
                 )
                 _completions.tryEmit(
@@ -324,5 +367,6 @@ class DownloadManager(
     private companion object {
         const val MAX_CONCURRENT = 2
         const val PRIORITY = 32
+        const val STREAM_WAIT_MS = 45_000L
     }
 }

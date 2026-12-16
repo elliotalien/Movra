@@ -3,6 +3,7 @@ package com.movra.android.ui.components
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,6 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +38,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -51,7 +57,10 @@ import com.movra.android.domain.MediaUi
 import com.movra.android.domain.SaveKind
 import com.movra.android.domain.ThumbnailLoader
 import com.movra.android.domain.ThumbnailState
+import com.movra.android.ui.VideoPlayerDialog
+import com.movra.android.ui.openSavedMedia
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.time.Instant
@@ -123,11 +132,47 @@ fun MediaMessage(
         downloadManager?.states?.collectAsState()
             ?: remember { mutableStateOf(emptyMap<Int, DownloadState>()) }
     )
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var playingUri by remember(message.id) { mutableStateOf<String?>(null) }
+    var streamingFileId by remember(message.id) { mutableStateOf<Int?>(null) }
     MediaMessageContent(
         message = message,
         thumbnailLoader = thumbnailLoader,
         downloadStates = downloadStates,
         canDownload = downloadManager != null,
+        streamingFileId = streamingFileId,
+        onOpen = { messageId, fileId, mimeType ->
+            val uri = downloadManager?.savedUri(chatId, messageId, fileId)
+            when {
+                uri == null -> false
+                mimeType.startsWith("video/") -> {
+                    playingUri = uri
+                    true
+                }
+                else -> openSavedMedia(context, uri, mimeType)
+            }
+        },
+        onPlayStream = { messageId, fileId, displayName, mimeType, kind ->
+            val manager = downloadManager ?: return@MediaMessageContent
+            if (streamingFileId != null) return@MediaMessageContent
+            streamingFileId = fileId
+            scope.launch {
+                try {
+                    val path = manager.playablePath(
+                        chatId = chatId,
+                        messageId = messageId,
+                        fileId = fileId,
+                        displayName = displayName,
+                        mimeType = mimeType,
+                        kind = kind
+                    )
+                    if (path != null) playingUri = path
+                } finally {
+                    streamingFileId = null
+                }
+            }
+        },
         onDownload = { messageId, fileId, displayName, mimeType, kind ->
             downloadManager?.enqueue(chatId, messageId, fileId, displayName, mimeType, kind)
         },
@@ -135,6 +180,9 @@ fun MediaMessage(
         onCancel = { fileId -> downloadManager?.cancel(fileId) },
         modifier = modifier,
     )
+    playingUri?.let { uri ->
+        VideoPlayerDialog(uriString = uri, onDismiss = { playingUri = null })
+    }
 }
 
 @Composable
@@ -143,9 +191,12 @@ internal fun MediaMessageContent(
     thumbnailLoader: ThumbnailLoader? = null,
     downloadStates: Map<Int, DownloadState> = emptyMap(),
     canDownload: Boolean = false,
+    streamingFileId: Int? = null,
     onDownload: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit = { _, _, _, _, _ -> },
+    onPlayStream: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit = { _, _, _, _, _ -> },
     onRetry: (fileId: Int) -> Unit = {},
     onCancel: (fileId: Int) -> Unit = {},
+    onOpen: (messageId: Long, fileId: Int, mimeType: String) -> Boolean = { _, _, _ -> false },
     modifier: Modifier = Modifier,
 ) {
     val target = remember(message.id, message.media) {
@@ -156,13 +207,32 @@ internal fun MediaMessageContent(
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.dateSec * 1000))
     }
     val contentAlignment = if (message.isOutgoing) Alignment.TopEnd else Alignment.TopStart
+    val colors = MaterialTheme.colorScheme
+    val bubbleColor = if (message.isOutgoing) colors.tertiaryContainer else colors.surfaceVariant
+    val contentColor = if (message.isOutgoing) colors.onTertiaryContainer else colors.onSurface
+    val secondaryColor = contentColor.copy(alpha = 0.62f)
+    val bubbleShape = RoundedCornerShape(
+        topStart = 18.dp,
+        topEnd = 18.dp,
+        bottomStart = if (message.isOutgoing) 18.dp else 4.dp,
+        bottomEnd = if (message.isOutgoing) 4.dp else 18.dp,
+    )
 
     Box(modifier = modifier.fillMaxWidth()) {
-        Column(
+        Surface(
             modifier = Modifier
-                .widthIn(max = 360.dp)
+                .widthIn(max = 340.dp)
                 .align(contentAlignment),
+            shape = bubbleShape,
+            color = bubbleColor,
+            contentColor = contentColor,
         ) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .widthIn(max = 316.dp),
+                horizontalAlignment = if (message.isOutgoing) Alignment.End else Alignment.Start,
+            ) {
             when (val media = message.media) {
                 null -> Unit
                 is MediaUi.Photo -> ThumbnailTile(
@@ -183,6 +253,7 @@ internal fun MediaMessageContent(
                             .fillMaxWidth()
                             .aspectRatio(16f / 9f)
                     }
+                    val videoTarget = target
                     ThumbnailTile(
                         fileId = media.thumbFileId,
                         loader = thumbnailLoader,
@@ -190,6 +261,27 @@ internal fun MediaMessageContent(
                         label = if (media.isRound) "Video note" else "Video",
                         badge = badge,
                         round = media.isRound,
+                        showPlay = true,
+                        loading = streamingFileId == media.fileId,
+                        onClick = if (canDownload && videoTarget != null) {
+                            {
+                                val opened = onOpen(message.id, videoTarget.fileId, videoTarget.mimeType)
+                                val status = downloadStates[videoTarget.fileId]?.status
+                                if (!opened) {
+                                    when (status) {
+                                        DownloadStatus.FAILED -> onRetry(videoTarget.fileId)
+                                        DownloadStatus.DONE -> Unit
+                                        else -> onPlayStream(
+                                            message.id,
+                                            videoTarget.fileId,
+                                            videoTarget.name,
+                                            videoTarget.mimeType,
+                                            videoTarget.kind,
+                                        )
+                                    }
+                                }
+                            }
+                        } else null,
                         modifier = modifier,
                     )
                 }
@@ -216,9 +308,12 @@ internal fun MediaMessageContent(
                     loader = thumbnailLoader,
                     canDownload = canDownload,
                     downloadStates = downloadStates,
+                    streamingFileId = streamingFileId,
                     onDownload = onDownload,
+                    onPlayStream = onPlayStream,
                     onRetry = onRetry,
                     onCancel = onCancel,
+                    onOpen = onOpen,
                 )
                 is MediaUi.StickerPlaceholder -> ThumbnailTile(
                     fileId = null,
@@ -239,7 +334,7 @@ internal fun MediaMessageContent(
                 Text(
                     text = caption,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = contentColor,
                     textAlign = TextAlign.Start,
                 )
             }
@@ -249,19 +344,53 @@ internal fun MediaMessageContent(
                     Spacer(modifier = Modifier.size(10.dp))
                     DownloadFooter(
                         timeLabel = timeLabel,
+                        timeColor = secondaryColor,
                         error = targetState?.takeIf { it.status == DownloadStatus.FAILED }?.error,
                         state = targetState,
                         onClick = {
-                            if (targetState?.status == DownloadStatus.FAILED) {
-                                onRetry(target.fileId)
-                            } else {
-                                onDownload(
-                                    message.id,
-                                    target.fileId,
-                                    target.name,
-                                    target.mimeType,
-                                    target.kind,
-                                )
+                            when (targetState?.status) {
+                                DownloadStatus.FAILED -> onRetry(target.fileId)
+                                DownloadStatus.DONE -> onOpen(message.id, target.fileId, target.mimeType)
+                                null -> {
+                                    if (!onOpen(message.id, target.fileId, target.mimeType)) {
+                                        if (target.kind == SaveKind.VIDEO) {
+                                            onPlayStream(
+                                                message.id,
+                                                target.fileId,
+                                                target.name,
+                                                target.mimeType,
+                                                target.kind,
+                                            )
+                                        } else {
+                                            onDownload(
+                                                message.id,
+                                                target.fileId,
+                                                target.name,
+                                                target.mimeType,
+                                                target.kind,
+                                            )
+                                        }
+                                    }
+                                }
+                                else -> {
+                                    if (target.kind == SaveKind.VIDEO) {
+                                        onPlayStream(
+                                            message.id,
+                                            target.fileId,
+                                            target.name,
+                                            target.mimeType,
+                                            target.kind,
+                                        )
+                                    } else {
+                                        onDownload(
+                                            message.id,
+                                            target.fileId,
+                                            target.name,
+                                            target.mimeType,
+                                            target.kind,
+                                        )
+                                    }
+                                }
                             }
                         },
                         onCancel = { onCancel(target.fileId) },
@@ -285,12 +414,13 @@ internal fun MediaMessageContent(
                         )
                     }
                     Spacer(modifier = Modifier.size(8.dp))
-                    TimeRow(timeLabel)
+                    TimeRow(timeLabel, secondaryColor)
                 }
                 else -> {
                     Spacer(modifier = Modifier.size(6.dp))
-                    TimeRow(timeLabel)
+                    TimeRow(timeLabel, secondaryColor)
                 }
+            }
             }
         }
     }
@@ -357,9 +487,12 @@ private fun AlbumGrid(
     loader: ThumbnailLoader?,
     canDownload: Boolean,
     downloadStates: Map<Int, DownloadState>,
+    streamingFileId: Int?,
     onDownload: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit,
+    onPlayStream: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit,
     onRetry: (fileId: Int) -> Unit,
     onCancel: (fileId: Int) -> Unit,
+    onOpen: (messageId: Long, fileId: Int, mimeType: String) -> Boolean,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items.chunked(2).forEach { rowItems ->
@@ -379,7 +512,36 @@ private fun AlbumGrid(
                             fileId = item.thumbFileId,
                             loader = loader,
                             icon = if (item.kind == SaveKind.VIDEO) MovraIcon.Video else MovraIcon.Image,
-                            label = "Media",
+                            label = if (item.kind == SaveKind.VIDEO) "Video" else "Photo",
+                            showPlay = item.kind == SaveKind.VIDEO,
+                            loading = streamingFileId == item.fileId,
+                            onClick = if (canDownload) {
+                                {
+                                    when (itemState?.status) {
+                                        DownloadStatus.DONE ->
+                                            onOpen(item.messageId, item.fileId, item.mimeType)
+                                        DownloadStatus.FAILED -> onRetry(item.fileId)
+                                        null -> if (item.kind == SaveKind.VIDEO) {
+                                            onPlayStream(
+                                                item.messageId,
+                                                item.fileId,
+                                                FileNames.sanitize(null, item.mimeType, Instant.now()),
+                                                item.mimeType,
+                                                item.kind,
+                                            )
+                                        } else {
+                                            onDownload(
+                                                item.messageId,
+                                                item.fileId,
+                                                FileNames.sanitize(null, item.mimeType, Instant.now()),
+                                                item.mimeType,
+                                                item.kind,
+                                            )
+                                        }
+                                        else -> Unit
+                                    }
+                                }
+                            } else null,
                             modifier = Modifier.fillMaxSize(),
                         )
                         if (canDownload) {
@@ -417,13 +579,13 @@ private fun AlbumGrid(
 @Composable
 private fun DownloadFooter(
     timeLabel: String,
+    timeColor: Color,
     error: String?,
     state: DownloadState?,
     onClick: () -> Unit,
     onCancel: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (error != null) {
@@ -435,16 +597,14 @@ private fun DownloadFooter(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(1f, fill = false)
                     .padding(end = 10.dp),
             )
-        } else {
-            Spacer(modifier = Modifier.weight(1f))
         }
         Text(
             text = timeLabel,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = timeColor,
         )
         Spacer(modifier = Modifier.width(10.dp))
         MovraDownloadButton(
@@ -456,15 +616,14 @@ private fun DownloadFooter(
 }
 
 @Composable
-private fun TimeRow(timeLabel: String) {
+private fun TimeRow(timeLabel: String, timeColor: Color) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
     ) {
         Text(
             text = timeLabel,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = timeColor,
         )
     }
 }
@@ -478,6 +637,9 @@ private fun ThumbnailTile(
     modifier: Modifier = Modifier,
     badge: String? = null,
     round: Boolean = false,
+    showPlay: Boolean = false,
+    loading: Boolean = false,
+    onClick: (() -> Unit)? = null,
 ) {
     val shape = if (round) CircleShape else MaterialTheme.shapes.medium
     val thumbnailFlow = if (fileId != null) loader?.observe(fileId) else null
@@ -490,11 +652,21 @@ private fun ThumbnailTile(
         value = ready?.let { withContext(Dispatchers.IO) { decodeSampled(it.path) } }
     }
     val colors = MaterialTheme.colorScheme
+    val clickModifier = if (onClick != null) {
+        Modifier.clickable(
+            role = Role.Button,
+            onClickLabel = if (label.startsWith("Video")) "Play" else "Open",
+            onClick = onClick,
+        )
+    } else {
+        Modifier
+    }
 
     Box(
         modifier = modifier
             .clip(shape)
             .background(colors.surfaceVariant)
+            .then(clickModifier)
             .clearAndSetSemantics {
                 contentDescription = if (badge != null) "$label, $badge" else label
             },
@@ -541,6 +713,30 @@ private fun ThumbnailTile(
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                 )
+            }
+        }
+        if (showPlay) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(colors.scrim.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    MovraIcon(
+                        icon = MovraIcon.Play,
+                        contentDescription = null,
+                        size = 20.dp,
+                        tint = Color.White,
+                    )
+                }
             }
         }
     }

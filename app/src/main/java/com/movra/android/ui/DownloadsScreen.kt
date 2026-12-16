@@ -1,8 +1,6 @@
 package com.movra.android.ui
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -61,7 +59,7 @@ fun DownloadsScreen(
     DownloadsContent(
         records = records,
         onBack = onBack,
-        onOpenRecord = { record -> openRecord(context, record) },
+        onOpenRecord = { record -> openSavedMedia(context, record.savedUri, mimeFromName(record.name)) },
         modifier = modifier,
     )
 }
@@ -234,22 +232,8 @@ private fun fileIcon(name: String): MovraIcon {
     }
 }
 
-private fun openRecord(context: android.content.Context, record: DownloadRecord) {
-    val uri = Uri.parse(record.savedUri)
-    val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, mimeFromName(record.name))
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    try {
-        context.startActivity(viewIntent)
-    } catch (e: ActivityNotFoundException) {
-        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = mimeFromName(record.name)
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        context.startActivity(Intent.createChooser(shareIntent, "Open with"))
-    }
+private fun openRecord(context: Context, record: DownloadRecord) {
+    openSavedMedia(context, record.savedUri, mimeFromName(record.name))
 }
 
 private fun mimeFromName(name: String): String {
@@ -259,13 +243,20 @@ private fun mimeFromName(name: String): String {
         "png" -> "image/png"
         "webp" -> "image/webp"
         "gif" -> "image/gif"
-        "mp4" -> "video/mp4"
+        "bmp" -> "image/bmp"
+        "heic" -> "image/heic"
+        "mp4", "m4v" -> "video/mp4"
+        "mkv" -> "video/x-matroska"
         "mov" -> "video/quicktime"
         "webm" -> "video/webm"
-        "ogg" -> "audio/ogg"
+        "avi" -> "video/x-msvideo"
+        "3gp" -> "video/3gpp"
+        "ogg", "opus" -> "audio/ogg"
         "mp3" -> "audio/mpeg"
         "m4a" -> "audio/mp4"
         "wav" -> "audio/wav"
+        "flac" -> "audio/flac"
+        "aac" -> "audio/aac"
         "pdf" -> "application/pdf"
         else -> "application/octet-stream"
     }

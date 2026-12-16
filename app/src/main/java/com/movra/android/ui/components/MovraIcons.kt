@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 /** Authored line icons. One 24-unit grid, one 2dp round-cap stroke. */
 enum class MovraIcon {
     Back, Download, Check, Close, LogOut, Retry, File, Image, Video, Mic, Music,
-    Alert, ChevronRight, Lock, Mail, Chat
+    Alert, ChevronRight, Lock, Mail, Chat, Play
 }
 
 @Composable
@@ -155,6 +155,15 @@ fun MovraIcon(
                 MovraIcon.Chat -> {
                     roundRect(3f, 4f, 18f, 13f, 5f)
                     polyline(8f to 17f, 6f to 21f, 12f to 17f)
+                }
+                MovraIcon.Play -> {
+                    val path = Path().apply {
+                        moveTo(8f * unit, 5f * unit)
+                        lineTo(19f * unit, 12f * unit)
+                        lineTo(8f * unit, 19f * unit)
+                        close()
+                    }
+                    drawPath(path, tint)
                 }
             }
         }

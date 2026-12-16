@@ -136,8 +136,8 @@ fun ChatScreen(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(24.dp),
+                            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             items(messages, key = { it.id }) { message ->
                                 MediaMessage(
