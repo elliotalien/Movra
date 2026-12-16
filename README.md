@@ -12,7 +12,7 @@ app is interrupted.
 
 > **Status:** alpha. The app builds and its core logic is unit-tested, but
 > on-device QA (sign-in, downloads, resume) is still pending. See
-> [`movra/QA.md`](movra/QA.md).
+> [`QA.md`](QA.md).
 
 ## Features
 
@@ -63,7 +63,7 @@ fine but stops at launch with an explanatory message.
 Release builds use your own signing key via the same file
 (`signing.storeFile`, `signing.storePassword`, `signing.keyAlias`,
 `signing.keyPassword`); without them, `assembleRelease` produces an unsigned
-APK limited to ARM ABIs. Full details in [`movra/README.md`](movra/README.md).
+APK limited to ARM ABIs. Full details in [`BUILD.md`](BUILD.md).
 
 ## How it works
 
@@ -99,17 +99,16 @@ APK limited to ARM ABIs. Full details in [`movra/README.md`](movra/README.md).
 ## Project structure
 
 ```
-movra/
-├── app/src/main/java/com/movra/android/
-│   ├── MainActivity.kt        single activity, manual routing, client ownership
-│   ├── td/                    TdClient wrapper + TdConfig (Keystore-wrapped DB key)
-│   ├── domain/                Auth, chat list/history, media mapping, downloads
-│   ├── data/                  Download history + pending-jobs DataStore persistence
-│   └── ui/                    Compose screens and components (incl. the green button)
-├── app/src/test/              JVM unit tests (mappers, queue, saver, auth, codecs)
-├── gradle/tdlib.version       pinned TDLib artifact record
-├── QA.md                      test-target provisioning + manual QA log
-└── README.md                  detailed build instructions
+app/src/main/java/com/movra/android/
+├── MainActivity.kt            single activity, manual routing, client ownership
+├── td/                        TdClient wrapper + TdConfig (Keystore-wrapped DB key)
+├── domain/                    Auth, chat list/history, media mapping, downloads
+├── data/                      Download history + pending-jobs DataStore persistence
+└── ui/                        Compose screens and components (incl. the green button)
+app/src/test/                  JVM unit tests (mappers, queue, saver, auth, codecs)
+gradle/tdlib.version           pinned TDLib artifact record
+QA.md                          test-target provisioning + manual QA log
+BUILD.md                       detailed build instructions
 ```
 
 ## Limitations (v1)

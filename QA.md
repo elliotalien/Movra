@@ -14,7 +14,7 @@
 - [ ] Physical ARM64 Android 10+ phone via USB debugging, **or** emulator decision above
 - [ ] Telegram account for interactive sign-in (phone + code; 2FA if enabled)
 - [ ] Access to one restricted-saving channel/group for download QA
-- [ ] `api.id` / `api.hash` in `movra/local.properties` (from my.telegram.org)
+- [ ] `api.id` / `api.hash` in `local.properties` (from my.telegram.org)
 
 ## Manual checks log
 

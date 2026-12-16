@@ -1,7 +1,7 @@
 .gradle/
-movra/.gradle/
-movra/app/build/
-movra/app/libs/*.aar
-movra/local.properties
+.kotlin/
+app/build/
+app/libs/*.aar
+local.properties
 *.keystore
 *.apk
