@@ -1,6 +1,8 @@
 package com.movra.android.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -11,15 +13,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.movra.android.domain.DownloadState
 import com.movra.android.domain.DownloadStatus
+import kotlin.math.roundToInt
 
 /**
- * The MOVRA download affordance: circular accent fill, accent-ink glyph.
- * Idle shows a down arrow; downloading shows percent (tap cancels); done
- * shows a check; failed shows "!" (tap retries via [onClick]).
+ * The MOVRA download affordance: the one place signal green carries an action.
+ * Idle: download arrow. Queued/downloading: progress ring, tap cancels.
+ * Done: check. Failed: retry glyph. Always a 48dp target with a spoken label.
  */
 @Composable
 fun MovraDownloadButton(
@@ -29,43 +39,108 @@ fun MovraDownloadButton(
     modifier: Modifier = Modifier
 ) {
     val status = state?.status
-    val background = if (status == DownloadStatus.FAILED) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.primary
+    val colors = MaterialTheme.colorScheme
+    val active = status == DownloadStatus.QUEUED || status == DownloadStatus.DOWNLOADING
+    val background = when (status) {
+        DownloadStatus.FAILED -> colors.errorContainer
+        DownloadStatus.DONE -> colors.tertiaryContainer
+        DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING -> colors.surfaceVariant
+        else -> colors.tertiary
     }
-    val foreground = if (status == DownloadStatus.FAILED) {
-        MaterialTheme.colorScheme.onError
-    } else {
-        MaterialTheme.colorScheme.onPrimary
+    val foreground = when (status) {
+        DownloadStatus.FAILED -> colors.onErrorContainer
+        DownloadStatus.DONE -> colors.onTertiaryContainer
+        DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING -> colors.onSurface
+        else -> colors.onTertiary
     }
-    val label = when (status) {
-        DownloadStatus.DONE -> "✓"
-        DownloadStatus.FAILED -> "!"
-        DownloadStatus.DOWNLOADING -> {
-            val total = state.totalBytes
-            if (total > 0) "${(state.downloadedBytes * 100 / total).toInt().coerceIn(0, 100)}%" else "…"
-        }
-        DownloadStatus.QUEUED -> "…"
-        DownloadStatus.CANCELLED -> "↓"
-        null -> "↓"
+    val percent = if (status == DownloadStatus.DOWNLOADING) {
+        val total = state?.totalBytes ?: 0L
+        if (total > 0L) {
+            ((state?.downloadedBytes ?: 0L) * 100f / total).roundToInt().coerceIn(0, 100)
+        } else null
+    } else null
+    val description = when (status) {
+        DownloadStatus.DONE -> "Downloaded. Tap to save again."
+        DownloadStatus.FAILED -> "Download failed. Tap to retry."
+        DownloadStatus.QUEUED -> "Queued. Tap to cancel."
+        DownloadStatus.DOWNLOADING ->
+            if (percent != null) "Downloading $percent percent. Tap to cancel." else "Downloading. Tap to cancel."
+        else -> "Download"
     }
+    val clickLabel = if (active) "Cancel download" else if (status == DownloadStatus.FAILED) "Retry download" else "Download"
 
     Box(
         modifier = modifier
-            .size(44.dp)
+            .size(48.dp)
+            .then(
+                if (active) {
+                    Modifier.border(1.dp, colors.outline.copy(alpha = 0.5f), CircleShape)
+                } else {
+                    Modifier
+                }
+            )
             .clip(CircleShape)
             .background(background)
-            .clickable {
-                if (status == DownloadStatus.DOWNLOADING || status == DownloadStatus.QUEUED) onCancel() else onClick()
-            },
+            .clickable(role = Role.Button, onClickLabel = clickLabel) {
+                if (active) onCancel() else onClick()
+            }
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            color = foreground,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold
-        )
+        when (status) {
+            DownloadStatus.DONE -> MovraIcon(
+                icon = MovraIcon.Check,
+                contentDescription = null,
+                tint = foreground,
+                size = 22.dp,
+            )
+            DownloadStatus.FAILED -> MovraIcon(
+                icon = MovraIcon.Retry,
+                contentDescription = null,
+                tint = foreground,
+                size = 21.dp,
+            )
+            DownloadStatus.QUEUED -> MovraSpinner(color = colors.tertiary, size = 20.dp, strokeWidth = 2.dp)
+            DownloadStatus.DOWNLOADING -> {
+                val track = colors.outlineVariant
+                val accent = colors.tertiary
+                val progress = percent ?: 0
+                Canvas(modifier = Modifier.size(32.dp)) {
+                    val stroke = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                    val inset = stroke.width / 2f
+                    val arcSize = Size(size.width - stroke.width, size.height - stroke.width)
+                    drawArc(
+                        color = track,
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = stroke,
+                    )
+                    drawArc(
+                        color = accent,
+                        startAngle = -90f,
+                        sweepAngle = 360f * (progress / 100f),
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = stroke,
+                    )
+                }
+                Text(
+                    text = if (percent != null) "$percent%" else "…",
+                    color = foreground,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            else -> MovraIcon(
+                icon = MovraIcon.Download,
+                contentDescription = null,
+                tint = foreground,
+                size = 23.dp,
+            )
+        }
     }
 }

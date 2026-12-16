@@ -7,11 +7,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -26,66 +30,82 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.movra.android.domain.AlbumItem
 import com.movra.android.domain.ChatMessageUi
+import com.movra.android.domain.DownloadManager
+import com.movra.android.domain.DownloadState
+import com.movra.android.domain.DownloadStatus
+import com.movra.android.domain.FileNames
 import com.movra.android.domain.MediaMapper
 import com.movra.android.domain.MediaUi
+import com.movra.android.domain.SaveKind
 import com.movra.android.domain.ThumbnailLoader
 import com.movra.android.domain.ThumbnailState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.time.Instant
+import java.util.Date
+import java.util.Locale
 
 private data class DownloadTarget(
     val fileId: Int,
     val name: String,
     val mimeType: String,
-    val kind: com.movra.android.domain.SaveKind
+    val kind: SaveKind,
 )
 
-private fun downloadTarget(media: MediaUi?, now: java.time.Instant): DownloadTarget? = when (media) {
+private fun downloadTarget(media: MediaUi?, now: Instant): DownloadTarget? = when (media) {
     is MediaUi.Photo -> DownloadTarget(
         media.fullFileId,
-        com.movra.android.domain.FileNames.sanitize(null, "image/jpeg", now),
+        FileNames.sanitize(null, "image/jpeg", now),
         "image/jpeg",
-        com.movra.android.domain.SaveKind.IMAGE
+        SaveKind.IMAGE,
     )
     is MediaUi.Video -> {
         val mime = media.mimeType ?: "video/mp4"
         DownloadTarget(
             media.fileId,
-            com.movra.android.domain.FileNames.sanitize(media.fileName, mime, now),
+            FileNames.sanitize(media.fileName, mime, now),
             mime,
-            com.movra.android.domain.SaveKind.VIDEO
+            SaveKind.VIDEO,
         )
     }
     is MediaUi.Voice -> {
         val mime = media.mimeType ?: "audio/ogg"
         DownloadTarget(
             media.fileId,
-            com.movra.android.domain.FileNames.sanitize(null, mime, now),
+            FileNames.sanitize(null, mime, now),
             mime,
-            com.movra.android.domain.SaveKind.AUDIO
+            SaveKind.AUDIO,
         )
     }
     is MediaUi.Audio -> {
         val mime = media.mimeType ?: "audio/mpeg"
         DownloadTarget(
             media.fileId,
-            com.movra.android.domain.FileNames.sanitize(media.title, mime, now),
+            FileNames.sanitize(media.title, mime, now),
             mime,
-            com.movra.android.domain.SaveKind.AUDIO
+            SaveKind.AUDIO,
         )
     }
     is MediaUi.Document -> {
         val mime = media.mimeType ?: "application/octet-stream"
         DownloadTarget(
             media.fileId,
-            com.movra.android.domain.FileNames.sanitize(media.fileName, mime, now),
+            FileNames.sanitize(media.fileName, mime, now),
             mime,
-            com.movra.android.domain.SaveKind.DOCUMENT
+            SaveKind.DOCUMENT,
         )
     }
     else -> null
@@ -95,178 +115,181 @@ private fun downloadTarget(media: MediaUi?, now: java.time.Instant): DownloadTar
 fun MediaMessage(
     message: ChatMessageUi,
     thumbnailLoader: ThumbnailLoader? = null,
-    downloadManager: com.movra.android.domain.DownloadManager? = null,
+    downloadManager: DownloadManager? = null,
     chatId: Long = 0L,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val downloadStates by (
         downloadManager?.states?.collectAsState()
-            ?: remember { mutableStateOf(emptyMap<Int, com.movra.android.domain.DownloadState>()) }
+            ?: remember { mutableStateOf(emptyMap<Int, DownloadState>()) }
     )
-    val target = remember(message.id, message.media) {
-        downloadTarget(message.media, java.time.Instant.now())
-    }
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = if (message.isOutgoing) Arrangement.End else Arrangement.Start
-    ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = if (message.isOutgoing) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant
-            }
-        ) {
-            Column(modifier = Modifier.padding(10.dp)) {
-                message.text?.let { text ->
-                    Text(text = text, style = MaterialTheme.typography.bodyMedium)
-                }
+    MediaMessageContent(
+        message = message,
+        thumbnailLoader = thumbnailLoader,
+        downloadStates = downloadStates,
+        canDownload = downloadManager != null,
+        onDownload = { messageId, fileId, displayName, mimeType, kind ->
+            downloadManager?.enqueue(chatId, messageId, fileId, displayName, mimeType, kind)
+        },
+        onRetry = { fileId -> downloadManager?.retry(fileId) },
+        onCancel = { fileId -> downloadManager?.cancel(fileId) },
+        modifier = modifier,
+    )
+}
 
-                when (val media = message.media) {
-                    is MediaUi.Photo -> ThumbnailTile(
+@Composable
+internal fun MediaMessageContent(
+    message: ChatMessageUi,
+    thumbnailLoader: ThumbnailLoader? = null,
+    downloadStates: Map<Int, DownloadState> = emptyMap(),
+    canDownload: Boolean = false,
+    onDownload: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit = { _, _, _, _, _ -> },
+    onRetry: (fileId: Int) -> Unit = {},
+    onCancel: (fileId: Int) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val target = remember(message.id, message.media) {
+        downloadTarget(message.media, Instant.now())
+    }
+    val targetState = target?.let { downloadStates[it.fileId] }
+    val timeLabel = remember(message.dateSec) {
+        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.dateSec * 1000))
+    }
+    val contentAlignment = if (message.isOutgoing) Alignment.TopEnd else Alignment.TopStart
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 360.dp)
+                .align(contentAlignment),
+        ) {
+            when (val media = message.media) {
+                null -> Unit
+                is MediaUi.Photo -> ThumbnailTile(
+                    fileId = media.thumbFileId,
+                    loader = thumbnailLoader,
+                    icon = MovraIcon.Image,
+                    label = "Photo",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(4f / 3f),
+                )
+                is MediaUi.Video -> {
+                    val badge = MediaMapper.formatDuration(media.durationSec)
+                    val modifier = if (media.isRound) {
+                        Modifier.size(200.dp)
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                    }
+                    ThumbnailTile(
                         fileId = media.thumbFileId,
                         loader = thumbnailLoader,
-                        label = "Photo"
+                        icon = MovraIcon.Video,
+                        label = if (media.isRound) "Video note" else "Video",
+                        badge = badge,
+                        round = media.isRound,
+                        modifier = modifier,
                     )
-                    is MediaUi.Video -> {
-                        val label = if (media.isRound) "Video note" else "Video"
-                        val badge = MediaMapper.formatDuration(media.durationSec)
-                        if (media.thumbFileId != null) {
-                            ThumbnailTile(
-                                fileId = media.thumbFileId,
-                                loader = thumbnailLoader,
-                                label = label,
-                                badge = badge,
-                                round = media.isRound
-                            )
-                        } else {
-                            PlaceholderTile(label = label, badge = badge, round = media.isRound)
-                        }
-                    }
-                    is MediaUi.Voice -> Text(
-                        text = "Voice message • ${MediaMapper.formatDuration(media.durationSec)}",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    is MediaUi.Audio -> Text(
-                        text = listOfNotNull(
-                            media.title,
-                            media.performer,
-                            MediaMapper.formatDuration(media.durationSec)
-                        ).joinToString(" • "),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    is MediaUi.Document -> Column {
-                        Text(text = media.fileName, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            text = MediaMapper.formatBytes(media.sizeBytes),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    is MediaUi.Album -> {
-                        Column {
-                            media.items.chunked(2).forEach { rowItems ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    rowItems.forEach { item ->
-                                        Box(modifier = Modifier.weight(1f)) {
-                                            if (item.thumbFileId != null) {
-                                                ThumbnailTile(
-                                                    fileId = item.thumbFileId,
-                                                    loader = thumbnailLoader,
-                                                    label = "Media",
-                                                    modifier = Modifier.fillMaxWidth().height(130.dp)
-                                                )
-                                            } else {
-                                                PlaceholderTile(label = "Media", small = true)
-                                            }
-                                        }
-                                    }
-                                    if (rowItems.size == 1) {
-                                        Box(modifier = Modifier.weight(1f))
-                                    }
-                                }
-                            }
-                            if (downloadManager != null) {
-                                Row(
-                                    modifier = Modifier.padding(top = 2.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    media.items.forEach { item ->
-                                        val itemState = downloadStates[item.fileId]
-                                        MovraDownloadButton(
-                                            state = itemState,
-                                            onClick = {
-                                                if (itemState?.status == com.movra.android.domain.DownloadStatus.FAILED) {
-                                                    downloadManager.retry(item.fileId)
-                                                } else {
-                                                    downloadManager.enqueue(
-                                                        chatId,
-                                                        item.messageId,
-                                                        item.fileId,
-                                                        com.movra.android.domain.FileNames.sanitize(
-                                                            null,
-                                                            item.mimeType,
-                                                            java.time.Instant.now()
-                                                        ),
-                                                        item.mimeType,
-                                                        item.kind
-                                                    )
-                                                }
-                                            },
-                                            onCancel = { downloadManager.cancel(item.fileId) }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    is MediaUi.StickerPlaceholder -> PlaceholderTile(label = "Sticker", small = true)
-                    is MediaUi.Unsupported -> Text(
-                        text = "Unsupported message",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    null -> Unit
                 }
+                is MediaUi.Voice -> MediaRow(
+                    icon = MovraIcon.Mic,
+                    title = "Voice message",
+                    meta = MediaMapper.formatDuration(media.durationSec),
+                )
+                is MediaUi.Audio -> MediaRow(
+                    icon = MovraIcon.Music,
+                    title = media.title ?: "Audio",
+                    meta = listOfNotNull(
+                        media.performer,
+                        MediaMapper.formatDuration(media.durationSec),
+                    ).joinToString(" · "),
+                )
+                is MediaUi.Document -> MediaRow(
+                    icon = MovraIcon.File,
+                    title = media.fileName,
+                    meta = MediaMapper.formatBytes(media.sizeBytes),
+                )
+                is MediaUi.Album -> AlbumGrid(
+                    items = media.items,
+                    loader = thumbnailLoader,
+                    canDownload = canDownload,
+                    downloadStates = downloadStates,
+                    onDownload = onDownload,
+                    onRetry = onRetry,
+                    onCancel = onCancel,
+                )
+                is MediaUi.StickerPlaceholder -> ThumbnailTile(
+                    fileId = null,
+                    loader = null,
+                    icon = MovraIcon.Image,
+                    label = "Sticker",
+                    modifier = Modifier.size(132.dp),
+                )
+                is MediaUi.Unsupported -> Text(
+                    text = "Unsupported message",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
-                if (downloadManager != null && target != null) {
-                    val downloadState = downloadStates[target.fileId]
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (downloadState?.status == com.movra.android.domain.DownloadStatus.FAILED) {
-                            Text(
-                                text = downloadState.error ?: "Failed",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(end = 8.dp)
-                            )
+            message.text?.let { caption ->
+                if (message.media != null) Spacer(modifier = Modifier.size(10.dp))
+                Text(
+                    text = caption,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Start,
+                )
+            }
+
+            when {
+                canDownload && target != null -> {
+                    Spacer(modifier = Modifier.size(10.dp))
+                    DownloadFooter(
+                        timeLabel = timeLabel,
+                        error = targetState?.takeIf { it.status == DownloadStatus.FAILED }?.error,
+                        state = targetState,
+                        onClick = {
+                            if (targetState?.status == DownloadStatus.FAILED) {
+                                onRetry(target.fileId)
+                            } else {
+                                onDownload(
+                                    message.id,
+                                    target.fileId,
+                                    target.name,
+                                    target.mimeType,
+                                    target.kind,
+                                )
+                            }
+                        },
+                        onCancel = { onCancel(target.fileId) },
+                    )
+                }
+                message.media is MediaUi.Album -> {
+                    val albumError = (message.media as MediaUi.Album).items
+                        .firstNotNullOfOrNull { item ->
+                            downloadStates[item.fileId]
+                                ?.takeIf { it.status == DownloadStatus.FAILED }
+                                ?.error
                         }
-                        MovraDownloadButton(
-                            state = downloadState,
-                            onClick = {
-                                if (downloadState?.status == com.movra.android.domain.DownloadStatus.FAILED) {
-                                    downloadManager.retry(target.fileId)
-                                } else {
-                                    downloadManager.enqueue(
-                                        chatId,
-                                        message.id,
-                                        target.fileId,
-                                        target.name,
-                                        target.mimeType,
-                                        target.kind
-                                    )
-                                }
-                            },
-                            onCancel = { downloadManager.cancel(target.fileId) }
+                    if (albumError != null) {
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text(
+                            text = albumError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    Spacer(modifier = Modifier.size(8.dp))
+                    TimeRow(timeLabel)
+                }
+                else -> {
+                    Spacer(modifier = Modifier.size(6.dp))
+                    TimeRow(timeLabel)
                 }
             }
         }
@@ -274,56 +297,251 @@ fun MediaMessage(
 }
 
 @Composable
-private fun ThumbnailTile(
-    fileId: Int,
+private fun MediaRow(
+    icon: MovraIcon,
+    title: String,
+    meta: String,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 64.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surface),
+                contentAlignment = Alignment.Center,
+            ) {
+                MovraIcon(
+                    icon = icon,
+                    contentDescription = null,
+                    size = 20.dp,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (meta.isNotBlank()) {
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumGrid(
+    items: List<AlbumItem>,
     loader: ThumbnailLoader?,
+    canDownload: Boolean,
+    downloadStates: Map<Int, DownloadState>,
+    onDownload: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit,
+    onRetry: (fileId: Int) -> Unit,
+    onCancel: (fileId: Int) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        items.chunked(2).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                rowItems.forEach { item ->
+                    val itemState = downloadStates[item.fileId]
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .clip(MaterialTheme.shapes.medium),
+                    ) {
+                        ThumbnailTile(
+                            fileId = item.thumbFileId,
+                            loader = loader,
+                            icon = if (item.kind == SaveKind.VIDEO) MovraIcon.Video else MovraIcon.Image,
+                            label = "Media",
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        if (canDownload) {
+                            MovraDownloadButton(
+                                state = itemState,
+                                onClick = {
+                                    if (itemState?.status == DownloadStatus.FAILED) {
+                                        onRetry(item.fileId)
+                                    } else {
+                                        onDownload(
+                                            item.messageId,
+                                            item.fileId,
+                                            FileNames.sanitize(null, item.mimeType, Instant.now()),
+                                            item.mimeType,
+                                            item.kind,
+                                        )
+                                    }
+                                },
+                                onCancel = { onCancel(item.fileId) },
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(8.dp),
+                            )
+                        }
+                    }
+                }
+                if (rowItems.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadFooter(
+    timeLabel: String,
+    error: String?,
+    state: DownloadState?,
+    onClick: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (error != null) {
+            Text(
+                text = error,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.End,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 10.dp),
+            )
+        } else {
+            Spacer(modifier = Modifier.weight(1f))
+        }
+        Text(
+            text = timeLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        MovraDownloadButton(
+            state = state,
+            onClick = onClick,
+            onCancel = onCancel,
+        )
+    }
+}
+
+@Composable
+private fun TimeRow(timeLabel: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+    ) {
+        Text(
+            text = timeLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ThumbnailTile(
+    fileId: Int?,
+    loader: ThumbnailLoader?,
+    icon: MovraIcon,
     label: String,
+    modifier: Modifier = Modifier,
     badge: String? = null,
     round: Boolean = false,
-    modifier: Modifier = Modifier
 ) {
-    val tileModifier = modifier.then(
-        if (round) Modifier.size(180.dp) else Modifier.size(width = 220.dp, height = 150.dp)
-    )
-    val shape = if (round) CircleShape else RoundedCornerShape(12.dp)
-
+    val shape = if (round) CircleShape else MaterialTheme.shapes.medium
+    val thumbnailFlow = if (fileId != null) loader?.observe(fileId) else null
     val state: ThumbnailState? by (
-        loader?.observe(fileId)?.collectAsState()
+        thumbnailFlow?.collectAsState()
             ?: remember { mutableStateOf<ThumbnailState?>(null) }
     )
     val ready = state as? ThumbnailState.Ready
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, ready?.path) {
+        value = ready?.let { withContext(Dispatchers.IO) { decodeSampled(it.path) } }
+    }
+    val colors = MaterialTheme.colorScheme
 
     Box(
-        modifier = tileModifier
+        modifier = modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.Center
+            .background(colors.surfaceVariant)
+            .clearAndSetSemantics {
+                contentDescription = if (badge != null) "$label, $badge" else label
+            },
+        contentAlignment = Alignment.Center,
     ) {
-        if (ready != null) {
-            val bitmap by produceState<ImageBitmap?>(initialValue = null, ready.path) {
-                value = withContext(Dispatchers.IO) { decodeSampled(ready.path) }
-            }
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap!!,
-                    contentDescription = label,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Text(text = label, style = MaterialTheme.typography.labelLarge)
-            }
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
         } else {
-            Text(text = label, style = MaterialTheme.typography.labelLarge)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                MovraIcon(
+                    icon = icon,
+                    contentDescription = null,
+                    size = 28.dp,
+                    tint = colors.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                )
+            }
         }
         badge?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.labelSmall,
+            Surface(
+                shape = MaterialTheme.shapes.extraSmall,
+                color = colors.scrim.copy(alpha = 0.72f),
+                contentColor = Color.White,
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(8.dp)
-            )
+                    .align(if (round) Alignment.BottomCenter else Alignment.BottomEnd)
+                    .padding(if (round) 14.dp else 8.dp),
+            ) {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
         }
     }
 }
@@ -339,27 +557,4 @@ private fun decodeSampled(path: String, maxDim: Int = 560): ImageBitmap? {
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
     val bitmap = BitmapFactory.decodeFile(path, options) ?: return null
     return bitmap.asImageBitmap()
-}
-
-@Composable
-private fun PlaceholderTile(label: String, badge: String? = null, round: Boolean = false, small: Boolean = false) {
-    val shape = if (round) CircleShape else RoundedCornerShape(12.dp)
-    Box(
-        modifier = Modifier
-            .then(if (round) Modifier.size(180.dp) else Modifier.size(width = 220.dp, height = if (small) 120.dp else 150.dp))
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(text = label, style = MaterialTheme.typography.labelLarge)
-        badge?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(8.dp)
-            )
-        }
-    }
 }
