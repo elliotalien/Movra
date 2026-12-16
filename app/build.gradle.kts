@@ -22,8 +22,8 @@ android {
         applicationId = "com.movra.android"
         minSdk = 29
         targetSdk = 35
-        versionCode = 7
-        versionName = "2.2.5"
+        versionCode = 8
+        versionName = "2.2.6"
 
         buildConfigField("int", "API_ID", apiIdValue)
         buildConfigField("String", "API_HASH", "\"$apiHashValue\"")
@@ -49,6 +49,8 @@ android {
             )
             if (hasSigning) {
                 signingConfig = signingConfigs.getByName("release")
+            } else {
+                signingConfig = signingConfigs.getByName("debug")
             }
             ndk {
                 abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a"))
