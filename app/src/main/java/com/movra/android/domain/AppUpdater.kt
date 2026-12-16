@@ -1,0 +1,266 @@
+package com.movra.android.domain
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.movra.android.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** A published GitHub release with a downloadable APK asset. */
+data class AppRelease(
+    val versionName: String,
+    val downloadUrl: String,
+    val sizeBytes: Long,
+    val notes: String,
+)
+
+sealed interface AppUpdateState {
+    data object Idle : AppUpdateState
+    data class Available(val release: AppRelease) : AppUpdateState
+    data class Downloading(
+        val release: AppRelease,
+        val downloadedBytes: Long,
+        val totalBytes: Long,
+    ) : AppUpdateState
+    data class Ready(val release: AppRelease, val apkPath: String) : AppUpdateState
+    data class Failed(val message: String, val release: AppRelease?) : AppUpdateState
+}
+
+object AppUpdateParser {
+
+    /** Finds the latest APK asset in a GitHub "latest release" JSON payload. */
+    fun parseRelease(json: String): AppRelease? {
+        val root = JSONObject(json)
+        val tag = root.optString("tag_name").trim()
+        val version = tag.removePrefix("v").removePrefix("V")
+        val assets = root.optJSONArray("assets") ?: return null
+        var apkUrl: String? = null
+        var apkSize = 0L
+        for (i in 0 until assets.length()) {
+            val asset = assets.optJSONObject(i) ?: continue
+            val name = asset.optString("name")
+            if (name.endsWith(".apk", ignoreCase = true)) {
+                apkUrl = asset.optString("browser_download_url")
+                apkSize = asset.optLong("size")
+                break
+            }
+        }
+        if (version.isBlank() || apkUrl.isNullOrBlank()) return null
+        return AppRelease(
+            versionName = version,
+            downloadUrl = apkUrl,
+            sizeBytes = apkSize,
+            notes = root.optString("body"),
+        )
+    }
+
+    /** True when [latest] is a higher version than [current] (numeric compare). */
+    fun isNewer(latest: String, current: String): Boolean {
+        val a = versionParts(latest)
+        val b = versionParts(current)
+        val size = maxOf(a.size, b.size)
+        for (i in 0 until size) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
+
+    private fun versionParts(version: String): List<Int> =
+        Regex("\\d+").findAll(version).map { it.value.toIntOrNull() ?: 0 }.toList()
+}
+
+/** Fetches the latest release from GitHub. */
+open class ReleaseFetcher(
+    private val url: String = DEFAULT_RELEASE_URL,
+) {
+    open suspend fun fetch(): AppRelease? = withContext(Dispatchers.IO) {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15_000
+            readTimeout = 20_000
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("User-Agent", "MOVRA-Android")
+        }
+        try {
+            if (connection.responseCode == 404) return@withContext null
+            if (connection.responseCode !in 200..299) {
+                throw IOException("Update check failed (${connection.responseCode})")
+            }
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            AppUpdateParser.parseRelease(body)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    companion object {
+        const val DEFAULT_RELEASE_URL =
+            "https://api.github.com/repos/elliotalien/movra/releases/latest"
+    }
+}
+
+/** Downloads an APK to app cache, with progress. */
+open class ApkDownloader {
+
+    open suspend fun download(
+        url: String,
+        destination: File,
+        onProgress: (downloaded: Long, total: Long) -> Unit,
+    ): File = withContext(Dispatchers.IO) {
+        destination.parentFile?.mkdirs()
+        val temp = File(destination.parentFile, destination.name + ".part")
+        val connection = openFollowRedirects(url)
+        try {
+            if (connection.responseCode !in 200..299) {
+                throw IOException("Download failed (${connection.responseCode})")
+            }
+            val total = connection.contentLengthLong.takeIf { it > 0 } ?: 0L
+            var downloaded = 0L
+            var lastReported = 0L
+            connection.inputStream.use { input ->
+                temp.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        downloaded += read
+                        if (downloaded - lastReported >= 128 * 1024) {
+                            lastReported = downloaded
+                            onProgress(downloaded, total)
+                        }
+                    }
+                    output.flush()
+                }
+            }
+            onProgress(downloaded, if (total > 0) total else downloaded)
+            if (destination.exists()) destination.delete()
+            if (!temp.renameTo(destination)) {
+                temp.copyTo(destination, overwrite = true)
+                temp.delete()
+            }
+            destination
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun openFollowRedirects(url: String): HttpURLConnection {
+        var current = url
+        repeat(MAX_REDIRECTS) {
+            val connection = (URL(current).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                setRequestProperty("User-Agent", "MOVRA-Android")
+            }
+            val code = connection.responseCode
+            if (code in 300..399) {
+                val location = connection.getHeaderField("Location")
+                connection.disconnect()
+                if (location.isNullOrBlank()) throw IOException("Broken redirect")
+                current = if (location.startsWith("http")) {
+                    location
+                } else {
+                    URL(URL(current), location).toString()
+                }
+            } else {
+                return connection
+            }
+        }
+        throw IOException("Too many redirects")
+    }
+
+    private companion object {
+        const val MAX_REDIRECTS = 5
+    }
+}
+
+class AppUpdateViewModel(
+    private val currentVersion: String = BuildConfig.VERSION_NAME,
+    private val fetcher: ReleaseFetcher = ReleaseFetcher(),
+    private val downloader: ApkDownloader = ApkDownloader(),
+) : ViewModel() {
+
+    private val _state = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
+    val state: StateFlow<AppUpdateState> = _state.asStateFlow()
+
+    private var checked = false
+
+    /** Checks GitHub for a newer release. Stays Idle when none exists. */
+    fun check(force: Boolean = false) {
+        if (!force && checked) return
+        if (_state.value is AppUpdateState.Downloading || _state.value is AppUpdateState.Ready) return
+        checked = true
+        viewModelScope.launch {
+            try {
+                val release = fetcher.fetch()
+                if (release != null && AppUpdateParser.isNewer(release.versionName, currentVersion)) {
+                    _state.value = AppUpdateState.Available(release)
+                } else if (_state.value !is AppUpdateState.Available) {
+                    _state.value = AppUpdateState.Idle
+                }
+            } catch (e: IOException) {
+                // Silent on automatic checks; the banner only shows real updates.
+            } catch (e: Exception) {
+                // Malformed release data should not crash the app.
+            }
+        }
+    }
+
+    /** Downloads the APK, then reports Ready with the local path. */
+    fun download(context: Context) {
+        val release = when (val current = _state.value) {
+            is AppUpdateState.Available -> current.release
+            is AppUpdateState.Failed -> current.release ?: return
+            else -> return
+        }
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            _state.value = AppUpdateState.Downloading(release, 0L, release.sizeBytes)
+            try {
+                val dir = File(appContext.cacheDir, "updates")
+                val destination = File(dir, "movra-${release.versionName}.apk")
+                val file = downloader.download(release.downloadUrl, destination) { done, total ->
+                    val current = _state.value
+                    if (current is AppUpdateState.Downloading) {
+                        _state.value = current.copy(
+                            downloadedBytes = done,
+                            totalBytes = if (total > 0) total else current.totalBytes,
+                        )
+                    }
+                }
+                _state.value = AppUpdateState.Ready(release, file.absolutePath)
+            } catch (e: Exception) {
+                _state.value = AppUpdateState.Failed(
+                    e.message ?: "Update download failed.",
+                    release,
+                )
+            }
+        }
+    }
+
+    /** Retries a failed download, or checks again when nothing was found. */
+    fun retry(context: Context) {
+        val failed = _state.value as? AppUpdateState.Failed
+        if (failed?.release != null) {
+            download(context)
+        } else {
+            _state.value = AppUpdateState.Idle
+            checked = false
+            check()
+        }
+    }
+}

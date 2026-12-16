@@ -1,0 +1,233 @@
+package com.movra.android.ui
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import com.movra.android.domain.AppUpdateState
+import com.movra.android.domain.MediaMapper
+import com.movra.android.ui.components.MovraIcon
+
+private enum class InstallOutcome { STARTED, NEEDS_PERMISSION, FAILED }
+
+private fun installApk(context: Context, apkPath: String): InstallOutcome {
+    val file = java.io.File(apkPath)
+    if (!file.exists()) return InstallOutcome.FAILED
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        !context.packageManager.canRequestPackageInstalls()
+    ) {
+        val settings = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${context.packageName}"),
+        ).apply {
+            if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            context.startActivity(settings)
+            InstallOutcome.NEEDS_PERMISSION
+        } catch (e: Exception) {
+            InstallOutcome.FAILED
+        }
+    }
+    return try {
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file,
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        InstallOutcome.STARTED
+    } catch (e: Exception) {
+        InstallOutcome.FAILED
+    }
+}
+
+/** Compact update card shown at the top of the chat list. */
+@Composable
+internal fun AppUpdateBanner(
+    state: AppUpdateState,
+    onDownload: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (state is AppUpdateState.Idle) return
+    val context = LocalContext.current
+    var installMessage by remember(state) { mutableStateOf<String?>(null) }
+
+    Surface(
+        modifier = modifier
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surface),
+                contentAlignment = Alignment.Center,
+            ) {
+                MovraIcon(
+                    icon = MovraIcon.Download,
+                    contentDescription = null,
+                    size = 20.dp,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                when (state) {
+                    AppUpdateState.Idle -> Unit
+                    is AppUpdateState.Available -> {
+                        Text(
+                            text = "Update available",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Version ${state.release.versionName} is ready to download.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    is AppUpdateState.Downloading -> {
+                        Text(
+                            text = "Downloading update",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        val total = state.totalBytes
+                        val label = if (total > 0) {
+                            val percent = ((state.downloadedBytes * 100) / total).coerceIn(0, 100)
+                            "$percent% of ${MediaMapper.formatBytes(total)}"
+                        } else {
+                            MediaMapper.formatBytes(state.downloadedBytes)
+                        }
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        if (total > 0) {
+                            LinearProgressIndicator(
+                                progress = { (state.downloadedBytes.toFloat() / total).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surface,
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surface,
+                            )
+                        }
+                    }
+                    is AppUpdateState.Ready -> {
+                        Text(
+                            text = "Update ready",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = installMessage
+                                ?: "Version ${state.release.versionName} is downloaded.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    is AppUpdateState.Failed -> {
+                        Text(
+                            text = "Update failed",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = state.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            when (state) {
+                is AppUpdateState.Available -> {
+                    BannerAction("Update", onDownload)
+                }
+                is AppUpdateState.Ready -> {
+                    BannerAction("Install") {
+                        installMessage = when (installApk(context, state.apkPath)) {
+                            InstallOutcome.STARTED -> null
+                            InstallOutcome.NEEDS_PERMISSION ->
+                                "Allow installs for MOVRA, then tap Install again."
+                            InstallOutcome.FAILED -> "Could not open the installer."
+                        }
+                    }
+                }
+                is AppUpdateState.Failed -> {
+                    BannerAction("Retry", onRetry)
+                }
+                else -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+private fun BannerAction(label: String, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = MaterialTheme.colorScheme.primary,
+        ),
+        modifier = Modifier.heightIn(min = 44.dp),
+    ) {
+        Text(text = label, style = MaterialTheme.typography.labelLarge)
+    }
+}

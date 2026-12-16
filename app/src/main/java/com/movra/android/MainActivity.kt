@@ -25,6 +25,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.movra.android.data.DownloadHistoryStore
 import com.movra.android.data.PendingJobsStore
+import com.movra.android.domain.AppUpdateViewModel
 import com.movra.android.domain.AuthUiState
 import com.movra.android.domain.AuthViewModel
 import com.movra.android.domain.ChatListViewModel
@@ -122,6 +123,9 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         val notifier = remember { DownloadNotifier(this@MainActivity) }
+                        val updateViewModel: AppUpdateViewModel = viewModel()
+                        val updateState by updateViewModel.state.collectAsState()
+                        LaunchedEffect(Unit) { updateViewModel.check() }
                         var showDownloads by remember { mutableStateOf(false) }
                         var askedNotifPerm by remember { mutableStateOf(false) }
                         var restoredPending by remember { mutableStateOf(false) }
@@ -160,7 +164,10 @@ class MainActivity : ComponentActivity() {
                                 viewModel = chatListViewModel,
                                 onChatSelected = { selectedChatId = it },
                                 onLogout = doLogout,
-                                onOpenDownloads = { showDownloads = true }
+                                onOpenDownloads = { showDownloads = true },
+                                updateState = updateState,
+                                onDownloadUpdate = { updateViewModel.download(this@MainActivity) },
+                                onRetryUpdate = { updateViewModel.retry(this@MainActivity) },
                             )
                         } else {
                             val chatFactory = remember(client, selected, downloadManager) {
