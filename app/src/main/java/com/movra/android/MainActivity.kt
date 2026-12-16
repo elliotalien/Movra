@@ -160,10 +160,6 @@ class MainActivity : ComponentActivity() {
                             DownloadsScreen(
                                 store = historyStore,
                                 onBack = { showDownloads = false },
-                                updateState = updateState,
-                                onCheckUpdate = { updateViewModel.check(force = true) },
-                                onDownloadUpdate = { updateViewModel.download(this@MainActivity) },
-                                onRetryUpdate = { updateViewModel.retry(this@MainActivity) },
                                 onOpenSettings = {
                                     showDownloads = false
                                     showSettings = true

@@ -38,9 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.movra.android.BuildConfig
 import com.movra.android.data.DownloadHistoryStore
-import com.movra.android.domain.AppUpdateState
 import com.movra.android.domain.DownloadRecord
 import com.movra.android.domain.MediaMapper
 import com.movra.android.ui.components.MovraEmptyState
@@ -53,10 +51,6 @@ import java.util.Locale
 fun DownloadsScreen(
     store: DownloadHistoryStore,
     onBack: () -> Unit,
-    updateState: AppUpdateState = AppUpdateState.Idle,
-    onCheckUpdate: () -> Unit = {},
-    onDownloadUpdate: () -> Unit = {},
-    onRetryUpdate: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -68,10 +62,6 @@ fun DownloadsScreen(
         records = records,
         onBack = onBack,
         onOpenRecord = { record -> openSavedMedia(context, record.savedUri, mimeFromName(record.name)) },
-        updateState = updateState,
-        onCheckUpdate = onCheckUpdate,
-        onDownloadUpdate = onDownloadUpdate,
-        onRetryUpdate = onRetryUpdate,
         onOpenSettings = onOpenSettings,
         modifier = modifier,
     )
@@ -82,10 +72,6 @@ internal fun DownloadsContent(
     records: List<DownloadRecord>,
     onBack: () -> Unit,
     onOpenRecord: (DownloadRecord) -> Unit,
-    updateState: AppUpdateState = AppUpdateState.Idle,
-    onCheckUpdate: () -> Unit = {},
-    onDownloadUpdate: () -> Unit = {},
-    onRetryUpdate: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -110,18 +96,6 @@ internal fun DownloadsContent(
                 thickness = Dp.Hairline,
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
-            AppUpdateSection(
-                state = updateState,
-                currentVersion = BuildConfig.VERSION_NAME,
-                onCheck = onCheckUpdate,
-                onDownload = onDownloadUpdate,
-                onRetry = onRetryUpdate,
-            )
-            HorizontalDivider(
-                thickness = Dp.Hairline,
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-
             Box(
                 modifier = Modifier
                     .weight(1f)
