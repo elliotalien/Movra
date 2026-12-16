@@ -36,7 +36,7 @@ Without them, `assembleRelease` produces an unsigned APK.
 ## Build
 
 ```sh
-cd android
+cd movra
 ./gradlew :app:testDebugUnitTest   # JVM unit tests
 ./gradlew :app:assembleDebug       # debug APK (all ABIs, for emulator + devices)
 ./gradlew :app:assembleRelease     # release APK (arm64-v8a + armeabi-v7a)

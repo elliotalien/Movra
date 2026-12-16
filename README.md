@@ -12,7 +12,7 @@ app is interrupted.
 
 > **Status:** alpha. The app builds and its core logic is unit-tested, but
 > on-device QA (sign-in, downloads, resume) is still pending. See
-> [`android/QA.md`](android/QA.md).
+> [`movra/QA.md`](movra/QA.md).
 
 ## Features
 
@@ -48,7 +48,7 @@ app is interrupted.
 
 ```sh
 git clone https://github.com/elliotalien/movra.git
-cd movra/android
+cd movra
 cp local.properties.example local.properties
 # edit local.properties: sdk.dir=<your Android SDK>, api.id=<your id>, api.hash=<your hash>
 ./gradlew :app:testDebugUnitTest
@@ -63,7 +63,7 @@ fine but stops at launch with an explanatory message.
 Release builds use your own signing key via the same file
 (`signing.storeFile`, `signing.storePassword`, `signing.keyAlias`,
 `signing.keyPassword`); without them, `assembleRelease` produces an unsigned
-APK limited to ARM ABIs. Full details in [`android/README.md`](android/README.md).
+APK limited to ARM ABIs. Full details in [`movra/README.md`](movra/README.md).
 
 ## How it works
 
@@ -99,7 +99,7 @@ APK limited to ARM ABIs. Full details in [`android/README.md`](android/README.md
 ## Project structure
 
 ```
-android/
+movra/
 ├── app/src/main/java/com/movra/android/
 │   ├── MainActivity.kt        single activity, manual routing, client ownership
 │   ├── td/                    TdClient wrapper + TdConfig (Keystore-wrapped DB key)
