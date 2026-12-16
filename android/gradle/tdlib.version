@@ -1,0 +1,3 @@
+io.github.tdlib-android:core:0.1.6
+# Underlying TDLib version: 1.8.72 (see upstream TDLIB_VERSION)
+# Source: https://github.com/AkashPriyadarshii/tdlib-android (Maven Central)

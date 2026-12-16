@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MOVRA launcher foreground: the extension's T-arrow/tray mark (src/icons/icon.svg),
+     scaled into the adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.2"
+        android:scaleY="1.2"
+        android:translateX="15.6"
+        android:translateY="15.6">
+        <path
+            android:pathData="M13,13h38v7h-38z"
+            android:fillColor="#F2EFE5" />
+        <path
+            android:pathData="M28.5,20h7v12.5h-7z"
+            android:fillColor="#F2EFE5" />
+        <path
+            android:pathData="M19.5,31.5h25L32,44.5z"
+            android:fillColor="#F2EFE5" />
+        <path
+            android:pathData="M16.5,48v5a4,4 0,0 0,4 4h23a4,4 0,0 0,4 -4v-5"
+            android:fillColor="@android:color/transparent"
+            android:strokeColor="#56D6A5"
+            android:strokeWidth="5.5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

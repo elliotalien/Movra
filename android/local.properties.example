@@ -1,0 +1,5 @@
+# Copy to local.properties and fill in your own Telegram API credentials
+# from https://my.telegram.org (Apps). Never commit the real file.
+sdk.dir=/home/yourname/Android/Sdk
+api.id=1234567
+api.hash=your_api_hash_here
