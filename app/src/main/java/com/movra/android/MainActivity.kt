@@ -187,9 +187,6 @@ class MainActivity : ComponentActivity() {
                                 onChatSelected = { selectedChatId = it },
                                 onOpenDownloads = { showDownloads = true },
                                 onOpenSettings = { showSettings = true },
-                                updateState = updateState,
-                                onDownloadUpdate = { updateViewModel.download(this@MainActivity) },
-                                onRetryUpdate = { updateViewModel.retry(this@MainActivity) },
                             )
                         } else {
                             val chatFactory = remember(client, selected, downloadManager) {

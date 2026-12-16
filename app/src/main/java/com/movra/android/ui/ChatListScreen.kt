@@ -38,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.movra.android.domain.AppUpdateState
 import com.movra.android.domain.ChatListItem
 import com.movra.android.domain.ChatListViewModel
 import com.movra.android.ui.components.MovraEmptyState
@@ -56,9 +55,6 @@ fun ChatListScreen(
     onChatSelected: (Long) -> Unit,
     onOpenDownloads: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
-    updateState: AppUpdateState = AppUpdateState.Idle,
-    onDownloadUpdate: () -> Unit = {},
-    onRetryUpdate: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val chats by viewModel.chats.collectAsState()
@@ -71,9 +67,6 @@ fun ChatListScreen(
         onOpenDownloads = onOpenDownloads,
         onOpenSettings = onOpenSettings,
         onRetry = { viewModel.load() },
-        updateState = updateState,
-        onDownloadUpdate = onDownloadUpdate,
-        onRetryUpdate = onRetryUpdate,
         modifier = modifier,
     )
 }
@@ -86,9 +79,6 @@ internal fun ChatListContent(
     onOpenDownloads: () -> Unit,
     onOpenSettings: () -> Unit = {},
     onRetry: () -> Unit,
-    updateState: AppUpdateState = AppUpdateState.Idle,
-    onDownloadUpdate: () -> Unit = {},
-    onRetryUpdate: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -135,15 +125,6 @@ internal fun ChatListContent(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(bottom = 24.dp),
                         ) {
-                            if (updateState !is AppUpdateState.Idle) {
-                                item(key = "app-update") {
-                                    AppUpdateBanner(
-                                        state = updateState,
-                                        onDownload = onDownloadUpdate,
-                                        onRetry = onRetryUpdate,
-                                    )
-                                }
-                            }
                             if (error != null) {
                                 item(key = "chat-list-error") {
                                     MovraErrorBanner(
