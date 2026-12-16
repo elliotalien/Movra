@@ -1,6 +1,6 @@
 # MOVRA for Android
 
-Native Android companion for the MOVRA extension: sign in with your own
+Native Android app for downloading Telegram media: sign in with your own
 Telegram account (via TDLib), browse chats, and download any media — including
 media in chats where saving/forwarding is restricted — to Gallery/Downloads.
 

@@ -4,7 +4,7 @@ Save any Telegram media on Android — photos, videos, voice messages, and
 documents from any chat you can see, including channels and groups where
 Telegram has disabled saving and forwarding.
 
-MOVRA for Android is a native download companion built on **TDLib** (Telegram's
+MOVRA for Android is a native Telegram media downloader built on **TDLib** (Telegram's
 official client library). Sign in with your own Telegram account, browse your
 chats, tap the green **↓** button on any media message, and the file is saved
 to your Gallery or Downloads folder — with progress, cancel, and resume if the
@@ -114,7 +114,7 @@ android/
 
 ## Limitations (v1)
 
-- **Download companion, not a messenger** — no sending, editing, or full
+- **Downloader first, not a messenger** — no sending, editing, or full
   message rendering beyond what you need to find media.
 - **Single account** per install; **no stories** download yet; stickers are
   placeholders.
