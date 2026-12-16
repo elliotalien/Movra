@@ -96,12 +96,18 @@ open class ReleaseFetcher(
             setRequestProperty("User-Agent", "MOVRA-Android")
         }
         try {
-            if (connection.responseCode == 404) return@withContext null
-            if (connection.responseCode !in 200..299) {
-                throw IOException("Update check failed (${connection.responseCode})")
+            val code = connection.responseCode
+            if (code == 404) {
+                // Either the repo is not public or no release is published yet.
+                // This must not be reported as "up to date".
+                throw IOException("No update feed found (404). Publish a public release with an APK.")
+            }
+            if (code !in 200..299) {
+                throw IOException("Update check failed ($code)")
             }
             val body = connection.inputStream.bufferedReader().use { it.readText() }
             AppUpdateParser.parseRelease(body)
+                ?: throw IOException("Latest release has no APK attached.")
         } finally {
             connection.disconnect()
         }
@@ -109,7 +115,7 @@ open class ReleaseFetcher(
 
     companion object {
         const val DEFAULT_RELEASE_URL =
-            "https://api.github.com/repos/elliotalien/movra/releases/latest"
+            "https://api.github.com/repos/elliotalien/updates/releases/latest"
     }
 }
 
@@ -221,7 +227,8 @@ class AppUpdateViewModel(
             } catch (e: Exception) {
                 if (manual) {
                     _state.value = AppUpdateState.Failed(
-                        "Could not check for updates. Check your connection.",
+                        e.message?.takeIf { it.isNotBlank() }
+                            ?: "Could not check for updates. Check your connection.",
                         null,
                     )
                 }
