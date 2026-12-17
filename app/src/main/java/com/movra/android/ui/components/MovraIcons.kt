@@ -172,13 +172,33 @@ fun MovraIcon(
                     roundRect(13.6f, 5f, 3.4f, 14f, 1.2f, fill = true)
                 }
                 MovraIcon.Settings -> {
-                    circle(12f, 12f, 3f)
-                    for (i in 0 until 8) {
-                        val angle = i * (Math.PI / 4)
-                        val c = cos(angle).toFloat()
-                        val s = sin(angle).toFloat()
-                        line(12f + c * 6f, 12f + s * 6f, 12f + c * 8.5f, 12f + s * 8.5f)
+                    // Eight-tooth cog with a centre hole.
+                    val teeth = 8
+                    val pitch = Math.PI * 2.0 / teeth
+                    val outerRadius = 9.3f
+                    val rootRadius = 7.0f
+                    val outerHalf = 0.15
+                    val rootHalf = 0.28
+                    fun point(angle: Double, radius: Float): Offset {
+                        val x = (12f + cos(angle).toFloat() * radius) * unit
+                        val y = (12f + sin(angle).toFloat() * radius) * unit
+                        return Offset(x, y)
                     }
+                    val gear = Path()
+                    for (i in 0 until teeth) {
+                        val center = i * pitch - Math.PI / 2.0
+                        val rootStart = point(center - rootHalf, rootRadius)
+                        val toothStart = point(center - outerHalf, outerRadius)
+                        val toothEnd = point(center + outerHalf, outerRadius)
+                        val rootEnd = point(center + rootHalf, rootRadius)
+                        if (i == 0) gear.moveTo(rootStart.x, rootStart.y) else gear.lineTo(rootStart.x, rootStart.y)
+                        gear.lineTo(toothStart.x, toothStart.y)
+                        gear.lineTo(toothEnd.x, toothEnd.y)
+                        gear.lineTo(rootEnd.x, rootEnd.y)
+                    }
+                    gear.close()
+                    drawPath(gear, tint, style = stroke)
+                    circle(12f, 12f, 3.1f)
                 }
             }
         }
