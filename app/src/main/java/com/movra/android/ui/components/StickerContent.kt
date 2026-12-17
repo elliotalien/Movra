@@ -54,10 +54,13 @@ import com.movra.android.domain.ThumbnailState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.Executors
 import java.util.zip.GZIPInputStream
 import kotlin.math.min
 
 private val STICKER_MAX_SIDE = 180.dp
+
+private val releaseExecutor = Executors.newSingleThreadExecutor()
 
 /** Display size for a sticker: its own aspect ratio, longest side [maxSide]. */
 internal fun stickerSize(width: Int, height: Int, maxSide: Dp = STICKER_MAX_SIDE): DpSize {
@@ -294,10 +297,16 @@ private class LoopingVideoView(
 
     fun release() {
         prepared = false
-        player?.release()
+        val oldPlayer = player
+        val oldSurface = surface
         player = null
-        surface?.release()
         surface = null
+        if (oldPlayer == null && oldSurface == null) return
+        // MediaPlayer.release() can block for a while; keep it off the UI thread.
+        releaseExecutor.execute {
+            oldPlayer?.release()
+            oldSurface?.release()
+        }
     }
 
     /** TextureView stretches frames to its bounds; undo that so the video fits. */

@@ -92,9 +92,14 @@ class ChatViewModel(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    /** True once TDLib has no messages older than the oldest one shown. */
+    private val _reachedStart = MutableStateFlow(false)
+    val reachedStart: StateFlow<Boolean> = _reachedStart.asStateFlow()
+
     val thumbnailLoader = ThumbnailLoader(client, viewModelScope)
 
     private val rawMessages = mutableMapOf<Long, TdApi.Message>()
+    private val refreshHandler: (Long, Long) -> Unit = { _, messageId -> refreshMessage(messageId) }
 
     private fun publish() {
         _messages.value = groupAlbumMessages(rawMessages.values.toList())
@@ -103,6 +108,7 @@ class ChatViewModel(
     fun reload() {
         initialLoaded = false
         rawMessages.clear()
+        _reachedStart.value = false
         publish()
         loadInitial()
     }
@@ -111,14 +117,43 @@ class ChatViewModel(
     private var loadingOlder = false
 
     init {
-        downloadManager.onMessageRefreshed = { _, messageId -> refreshMessage(messageId) }
+        // Opening the chat tells TDLib to keep its messages and updates current.
+        client.post(TdApi.OpenChat(chatId))
+        downloadManager.onMessageRefreshed = refreshHandler
         viewModelScope.launch {
-            client.updates.collect { update ->
-                if (update is TdApi.UpdateNewMessage && update.message.chatId == chatId) {
-                    append(update.message)
+            client.updates.collect { update -> onUpdate(update) }
+        }
+    }
+
+    private fun onUpdate(update: TdApi.Update) {
+        when (update) {
+            is TdApi.UpdateNewMessage -> if (update.message.chatId == chatId) append(update.message)
+            is TdApi.UpdateMessageSendSucceeded -> if (update.message.chatId == chatId) {
+                rawMessages.remove(update.oldMessageId)
+                rawMessages[update.message.id] = update.message
+                publish()
+            }
+            is TdApi.UpdateMessageContent -> if (update.chatId == chatId) {
+                rawMessages[update.messageId]?.let { message ->
+                    message.content = update.newContent
+                    publish()
                 }
             }
+            is TdApi.UpdateDeleteMessages -> if (update.chatId == chatId && update.isPermanent) {
+                var removed = false
+                update.messageIds.forEach { removed = rawMessages.remove(it) != null || removed }
+                if (removed) publish()
+            }
+            else -> Unit
         }
+    }
+
+    override fun onCleared() {
+        client.post(TdApi.CloseChat(chatId))
+        if (downloadManager.onMessageRefreshed === refreshHandler) {
+            downloadManager.onMessageRefreshed = null
+        }
+        super.onCleared()
     }
 
     /** Re-fetches a message after its file reference expired; republishes its bubble. */
@@ -137,37 +172,60 @@ class ChatViewModel(
     fun loadInitial() {
         if (initialLoaded) return
         initialLoaded = true
+        loadingOlder = true
         viewModelScope.launch {
             try {
-                val result = client.send<TdApi.Messages>(
-                    TdApi.GetChatHistory(chatId, 0L, 0, PAGE_SIZE, false)
-                )
-                result.messages.toList().forEach { rawMessages[it.id] = it }
+                fetchHistory(fromMessageId = 0L)
                 _error.value = null
-                publish()
             } catch (e: TdException) {
                 _error.value = "Couldn't load messages. Check your connection and retry."
+            } finally {
+                loadingOlder = false
             }
         }
     }
 
     fun loadOlder() {
-        if (loadingOlder) return
+        if (loadingOlder || _reachedStart.value) return
         val oldestId = rawMessages.keys.minOrNull() ?: return
         loadingOlder = true
         viewModelScope.launch {
             try {
-                val result = client.send<TdApi.Messages>(
-                    TdApi.GetChatHistory(chatId, oldestId, 0, PAGE_SIZE, false)
-                )
-                result.messages.toList().forEach { rawMessages[it.id] = it }
+                fetchHistory(fromMessageId = oldestId)
                 _error.value = null
-                publish()
             } catch (e: TdException) {
                 _error.value = "Couldn't load older messages. Reach the top again to retry."
             } finally {
                 loadingOlder = false
             }
+        }
+    }
+
+    /**
+     * TDLib answers GetChatHistory with whatever it has at hand: often a
+     * single message when the chat is not cached yet. Keep asking from the
+     * oldest message received until a full page arrived or TDLib returns
+     * nothing, which means the start of the chat was reached.
+     */
+    private suspend fun fetchHistory(fromMessageId: Long) {
+        var from = fromMessageId
+        var received = 0
+        var attempts = 0
+        while (received < PAGE_SIZE && attempts < MAX_ATTEMPTS) {
+            attempts++
+            val result = client.send<TdApi.Messages>(
+                TdApi.GetChatHistory(chatId, from, 0, PAGE_SIZE, false)
+            )
+            // TDLib may put nulls in this array for messages it can't return.
+            val page = result.messages.orEmpty().filterNotNull().filter { it.id != from }
+            if (page.isEmpty()) {
+                _reachedStart.value = true
+                break
+            }
+            page.forEach { rawMessages[it.id] = it }
+            received += page.size
+            publish()
+            from = page.minOf { it.id }
         }
     }
 
@@ -179,5 +237,6 @@ class ChatViewModel(
 
     private companion object {
         const val PAGE_SIZE = 50
+        const val MAX_ATTEMPTS = 5
     }
 }

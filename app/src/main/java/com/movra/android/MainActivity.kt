@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -22,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.movra.android.data.DownloadHistoryStore
 import com.movra.android.data.PendingJobsStore
@@ -192,8 +195,22 @@ class MainActivity : ComponentActivity() {
                                         ChatViewModel(client, selected, downloadManager) as T
                                 }
                             }
-                            val chatViewModel: ChatViewModel =
-                                viewModel(key = "chat-$selected", factory = chatFactory)
+                            // Scoped to this chat screen, not the activity: leaving
+                            // the chat clears the view model, so closed chats stop
+                            // collecting every TDLib update in the background.
+                            val chatStoreOwner = remember(selected) {
+                                object : ViewModelStoreOwner {
+                                    override val viewModelStore = ViewModelStore()
+                                }
+                            }
+                            DisposableEffect(chatStoreOwner) {
+                                onDispose { chatStoreOwner.viewModelStore.clear() }
+                            }
+                            val chatViewModel: ChatViewModel = viewModel(
+                                viewModelStoreOwner = chatStoreOwner,
+                                key = "chat-$selected",
+                                factory = chatFactory,
+                            )
                             val chats by chatListViewModel.chats.collectAsState()
                             val chatTitle = chats.firstOrNull { it.chatId == selected }?.title ?: ""
                             LaunchedEffect(selected) { chatViewModel.loadInitial() }

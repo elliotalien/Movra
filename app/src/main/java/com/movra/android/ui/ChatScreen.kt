@@ -88,9 +88,14 @@ fun ChatScreen(
         prevFirstId = firstId
     }
 
-    val reachedTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-    LaunchedEffect(reachedTop) {
-        if (reachedTop && messages.isNotEmpty()) viewModel.loadOlder()
+    // Prefetch older history while a few messages are still above the fold.
+    // Keyed on the count too: if a page was short and the list is still near
+    // the top, the next page is requested instead of stalling.
+    val nearTop by remember {
+        derivedStateOf { listState.firstVisibleItemIndex <= LOAD_OLDER_THRESHOLD }
+    }
+    LaunchedEffect(nearTop, messages.size) {
+        if (nearTop && messages.isNotEmpty()) viewModel.loadOlder()
     }
 
     Box(
@@ -221,3 +226,5 @@ private fun ChatSkeleton() {
         }
     }
 }
+
+private const val LOAD_OLDER_THRESHOLD = 5

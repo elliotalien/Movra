@@ -1,11 +1,13 @@
 package com.movra.android.td
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
@@ -63,15 +65,30 @@ open class TdClient(
     private val _updates = MutableSharedFlow<TdApi.Update>(extraBufferCapacity = 1024)
     val updates: SharedFlow<TdApi.Update> = _updates.asSharedFlow()
 
+    // Updates that did not fit in the buffer wait here, in arrival order.
+    private val overflow = Channel<TdApi.Update>(Channel.UNLIMITED)
+    private val queued = AtomicInteger(0)
+
+    init {
+        scope.launch {
+            for (update in overflow) {
+                _updates.emit(update)
+                queued.decrementAndGet()
+            }
+        }
+    }
+
     /**
      * Entry point used by [TdNativeFactory] wiring in production. Called on
-     * the native callback thread: never suspends there; on buffer overflow
-     * the emission is resumed from [scope] so updates are never dropped.
+     * the single native callback thread and never suspends there. When the
+     * buffer is full, updates are queued and drained by one coroutine, so
+     * none are dropped and they keep TDLib's order (a chat's position must
+     * never arrive before the chat itself).
      */
     internal fun emitUpdate(update: TdApi.Update) {
-        if (!_updates.tryEmit(update)) {
-            scope.launch { _updates.emit(update) }
-        }
+        if (queued.get() == 0 && _updates.tryEmit(update)) return
+        queued.incrementAndGet()
+        overflow.trySend(update)
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -87,6 +104,11 @@ open class TdClient(
                 }
             }
         }
+
+    /** Fire-and-forget request whose result is not needed (e.g. CloseChat). */
+    open fun post(query: TdApi.Object) {
+        native.send(query) {}
+    }
 
     fun close() {
         native.send(TdApi.Close(), {})

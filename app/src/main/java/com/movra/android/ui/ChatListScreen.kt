@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -28,8 +30,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,14 +64,17 @@ fun ChatListScreen(
 ) {
     val chats by viewModel.chats.collectAsState()
     val error by viewModel.error.collectAsState()
+    val loadingMore by viewModel.loadingMore.collectAsState()
 
     ChatListContent(
         chats = chats,
         error = error,
+        loadingMore = loadingMore,
         onChatSelected = onChatSelected,
         onOpenDownloads = onOpenDownloads,
         onOpenSettings = onOpenSettings,
         onRetry = { viewModel.load() },
+        onLoadMore = { viewModel.loadMore() },
         modifier = modifier,
     )
 }
@@ -79,8 +87,22 @@ internal fun ChatListContent(
     onOpenDownloads: () -> Unit,
     onOpenSettings: () -> Unit = {},
     onRetry: () -> Unit,
+    loadingMore: Boolean = false,
+    onLoadMore: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val listState = rememberLazyListState()
+    // Ask for the next page while a few rows are still below the fold.
+    val nearEnd by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_MORE_THRESHOLD
+        }
+    }
+    LaunchedEffect(nearEnd, chats.size) {
+        if (nearEnd) onLoadMore()
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -122,6 +144,7 @@ internal fun ChatListContent(
                     chats.isEmpty() -> ChatListSkeleton()
                     else -> {
                         LazyColumn(
+                            state = listState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(bottom = 24.dp),
                         ) {
@@ -142,6 +165,21 @@ internal fun ChatListContent(
                                         thickness = Dp.Hairline,
                                         color = MaterialTheme.colorScheme.outlineVariant,
                                     )
+                                }
+                            }
+                            if (loadingMore) {
+                                item(key = "chat-list-loading-more") {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 16.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(22.dp),
+                                            strokeWidth = 2.dp,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -337,3 +375,5 @@ private fun formatListDate(dateSec: Long): String {
     val pattern = if (sameDay) "HH:mm" else "dd.MM.yyyy"
     return SimpleDateFormat(pattern, Locale.getDefault()).format(date)
 }
+
+private const val LOAD_MORE_THRESHOLD = 8

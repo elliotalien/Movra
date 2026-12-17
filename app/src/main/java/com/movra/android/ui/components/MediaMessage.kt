@@ -1,6 +1,7 @@
 package com.movra.android.ui.components
 
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,6 +65,7 @@ import com.movra.android.ui.openSavedMedia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.text.SimpleDateFormat
 import java.time.Instant
 import java.util.Date
@@ -861,7 +863,20 @@ private fun ThumbnailTile(
 
 private const val DEFAULT_MEDIA_RATIO = 4f / 3f
 
+// Decoded thumbnails, so bubbles scrolling back into view don't decode again.
+private val thumbnailCache = object : LruCache<String, ImageBitmap>(THUMBNAIL_CACHE_BYTES) {
+    override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
+}
+
+private const val THUMBNAIL_CACHE_BYTES = 24 * 1024 * 1024
+
 private fun decodeSampled(path: String, maxDim: Int = 560): ImageBitmap? {
+    val key = "$path#${File(path).length()}"
+    thumbnailCache.get(key)?.let { return it }
+    return decodeSampledUncached(path, maxDim)?.also { thumbnailCache.put(key, it) }
+}
+
+private fun decodeSampledUncached(path: String, maxDim: Int): ImageBitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(path, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
