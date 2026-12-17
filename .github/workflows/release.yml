@@ -52,11 +52,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.UPDATES_TOKEN }}
           TAG: ${{ inputs.tag }}
-          NOTES: ${{ inputs.notes }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk /tmp/app.apk
           gh release delete "$TAG" -R elliotalien/updates --yes --cleanup-tag || true
-          gh release create "$TAG" /tmp/app.apk -R elliotalien/updates --target main --title "$TAG" --notes "${NOTES:-Release $TAG}"
+          # Binary-only feed: no release notes / commit messages here.
+          gh release create "$TAG" /tmp/app.apk -R elliotalien/updates --target main --title "$TAG" --notes ""
 
       - name: Publish to source repo
         env:
