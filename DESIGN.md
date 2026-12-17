@@ -251,7 +251,7 @@ Media tiles clip to 14dp; round video notes clip to a circle. Album items are sq
 - Done: Green Tint fill, green-tinted check glyph; tap saves again.
 - Failed: Danger Tint fill, Danger retry glyph; tap retries, and the error text sits beside the button.
 
-**Media plates.** Placeholder art is an authored line icon plus a short label (Photo, Video, Media, Sticker) on Paper Muted. Duration badges are solid ink scrim chips with white `labelSmall` text at the bottom-right (bottom-center for round notes). Loaded images fill and crop.
+**Media plates.** Placeholder art is an authored line icon plus a short label (Photo, Video, Media, Sticker) on Paper Muted. Duration badges are solid ink scrim chips with white `labelSmall` text at the bottom-right (bottom-center for round notes). Loaded images and video posters keep their own aspect ratio and are never cropped (`ContentScale.Fit`); loaded stickers sit directly on the bubble and animated formats loop.
 
 **Empty and loading states.** Empty states use a 64dp rounded icon well, a `titleMedium` heading, one short `bodyMedium` sentence, and an optional filled action. Loading uses static Paper Muted skeleton rows or media plates; no full-screen spinner.
 

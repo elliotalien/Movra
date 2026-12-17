@@ -117,9 +117,63 @@ class MediaMapperTest {
         assertEquals(2048L, media.sizeBytes)
     }
 
+    private fun stickerMessage(format: TdApi.StickerFormat, w: Int = 512, h: Int = 512) =
+        TdApi.MessageSticker().apply {
+            sticker = TdApi.Sticker().apply {
+                this.format = format
+                width = w
+                height = h
+                emoji = "😀"
+                sticker = file(77)
+            }
+        }
+
     @Test
-    fun stickerMapsToPlaceholder() {
-        assertTrue(MediaMapper.map(TdApi.MessageSticker()) is MediaUi.StickerPlaceholder)
+    fun stickerMapsEveryFormatWithSize() {
+        val webp = MediaMapper.map(stickerMessage(TdApi.StickerFormatWebp(), 512, 384)) as MediaUi.Sticker
+        assertEquals(77, webp.fileId)
+        assertEquals(StickerFormat.WEBP, webp.format)
+        assertEquals(512, webp.width)
+        assertEquals(384, webp.height)
+        assertEquals("😀", webp.emoji)
+        assertEquals(
+            StickerFormat.TGS,
+            (MediaMapper.map(stickerMessage(TdApi.StickerFormatTgs())) as MediaUi.Sticker).format
+        )
+        assertEquals(
+            StickerFormat.WEBM,
+            (MediaMapper.map(stickerMessage(TdApi.StickerFormatWebm())) as MediaUi.Sticker).format
+        )
+    }
+
+    @Test
+    fun stickerWithoutFileIsUnsupported() {
+        assertTrue(MediaMapper.map(TdApi.MessageSticker()) is MediaUi.Unsupported)
+    }
+
+    @Test
+    fun photoAndVideoCarryOriginalDimensions() {
+        val photo = MediaMapper.map(
+            TdApi.MessagePhoto().apply {
+                photo = TdApi.Photo().apply {
+                    sizes = arrayOf(photoSize(1, 320, 568), photoSize(2, 1080, 1920))
+                }
+            }
+        ) as MediaUi.Photo
+        assertEquals(1080, photo.width)
+        assertEquals(1920, photo.height)
+
+        val video = MediaMapper.map(
+            TdApi.MessageVideo().apply {
+                video = TdApi.Video().apply {
+                    width = 1920
+                    height = 1080
+                    this.video = file(5)
+                }
+            }
+        ) as MediaUi.Video
+        assertEquals(1920, video.width)
+        assertEquals(1080, video.height)
     }
 
     @Test

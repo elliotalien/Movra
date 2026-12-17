@@ -62,9 +62,11 @@ internal fun ImageViewerDialog(
                 }
                 source?.let { src ->
                     ImageDecoder.decodeDrawable(src) { decoder, info, _ ->
+                        // Full resolution unless the bitmap would exceed what a
+                        // canvas can draw; then the smallest power-of-two step.
                         val maxSide = maxOf(info.size.width, info.size.height)
                         var sample = 1
-                        while (maxSide / (sample * 2) >= MAX_SIDE) sample *= 2
+                        while (maxSide / sample > MAX_SIDE) sample *= 2
                         if (sample > 1) decoder.setTargetSampleSize(sample)
                     }
                 }
@@ -144,4 +146,4 @@ internal fun ImageViewerDialog(
     }
 }
 
-private const val MAX_SIDE = 2048
+private const val MAX_SIDE = 4096

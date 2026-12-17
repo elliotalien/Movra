@@ -77,6 +77,8 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
+    // Renders Telegram's animated TGS (gzipped Lottie) stickers
+    implementation("com.airbnb.android:lottie-compose:6.6.2")
     // Pinned prebuilt TDLib (1.8.72) from Maven Central; see gradle/tdlib.version
     implementation("io.github.tdlib-android:core:0.1.6")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")

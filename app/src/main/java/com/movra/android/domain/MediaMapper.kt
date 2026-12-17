@@ -5,14 +5,21 @@ import java.util.Locale
 
 /** UI-ready view of a message's media content. */
 sealed interface MediaUi {
-    data class Photo(val fullFileId: Int, val thumbFileId: Int) : MediaUi
+    data class Photo(
+        val fullFileId: Int,
+        val thumbFileId: Int,
+        val width: Int = 0,
+        val height: Int = 0
+    ) : MediaUi
     data class Video(
         val fileId: Int,
         val thumbFileId: Int?,
         val durationSec: Int,
         val isRound: Boolean,
         val mimeType: String? = null,
-        val fileName: String? = null
+        val fileName: String? = null,
+        val width: Int = 0,
+        val height: Int = 0
     ) : MediaUi
 
     data class Voice(val fileId: Int, val durationSec: Int, val mimeType: String? = null) : MediaUi
@@ -35,10 +42,18 @@ sealed interface MediaUi {
         val thumbFileId: Int?,
         val fileName: String?,
         val sizeBytes: Long,
-        val mimeType: String = "image/gif"
+        val mimeType: String = "image/gif",
+        val width: Int = 0,
+        val height: Int = 0
     ) : MediaUi
     data class Album(val items: List<AlbumItem>) : MediaUi
-    data object StickerPlaceholder : MediaUi
+    data class Sticker(
+        val fileId: Int,
+        val format: StickerFormat,
+        val width: Int,
+        val height: Int,
+        val emoji: String? = null
+    ) : MediaUi
     data object Unsupported : MediaUi
 }
 
@@ -48,8 +63,13 @@ data class AlbumItem(
     val fileId: Int,
     val thumbFileId: Int?,
     val mimeType: String,
-    val kind: SaveKind
+    val kind: SaveKind,
+    val width: Int = 0,
+    val height: Int = 0
 )
+
+/** Encoding of a sticker file: static/animated WebP, Lottie TGS or WebM video. */
+enum class StickerFormat { WEBP, TGS, WEBM }
 
 /** Pure mapping from `TdApi.MessageContent` to [MediaUi], plus formatting helpers. */
 object MediaMapper {
@@ -59,12 +79,18 @@ object MediaMapper {
             val sizes = content.photo?.sizes?.takeIf { it.isNotEmpty() } ?: return null
             val full = sizes.maxByOrNull { it.width } ?: return null
             val thumb = pickPhotoSize(sizes, THUMB_MAX_WIDTH) ?: full
-            MediaUi.Photo(fullFileId = full.photo.id, thumbFileId = thumb.photo.id)
+            MediaUi.Photo(
+                fullFileId = full.photo.id,
+                thumbFileId = thumb.photo.id,
+                width = full.width,
+                height = full.height
+            )
         }
         is TdApi.MessageVideo -> content.video?.let {
             MediaUi.Video(
                 it.video.id, it.thumbnail?.file?.id, it.duration, isRound = false,
-                mimeType = it.mimeType, fileName = it.fileName
+                mimeType = it.mimeType, fileName = it.fileName,
+                width = it.width, height = it.height
             )
         }
         is TdApi.MessageAnimation -> content.animation?.let {
@@ -75,17 +101,23 @@ object MediaMapper {
                     thumbFileId = it.thumbnail?.file?.id,
                     fileName = it.fileName,
                     sizeBytes = it.animation.size,
-                    mimeType = mime
+                    mimeType = mime,
+                    width = it.width,
+                    height = it.height
                 )
             } else {
                 MediaUi.Video(
                     it.animation.id, it.thumbnail?.file?.id, it.duration, isRound = false,
-                    mimeType = mime, fileName = it.fileName
+                    mimeType = mime, fileName = it.fileName,
+                    width = it.width, height = it.height
                 )
             }
         }
         is TdApi.MessageVideoNote -> content.videoNote?.let {
-            MediaUi.Video(it.video.id, it.thumbnail?.file?.id, it.duration, isRound = true)
+            MediaUi.Video(
+                it.video.id, it.thumbnail?.file?.id, it.duration, isRound = true,
+                width = it.length, height = it.length
+            )
         }
         is TdApi.MessageVoiceNote -> content.voiceNote?.let {
             MediaUi.Voice(it.voice.id, it.duration, mimeType = it.mimeType)
@@ -110,7 +142,9 @@ object MediaMapper {
                     thumbFileId = it.thumbnail?.file?.id,
                     fileName = name,
                     sizeBytes = it.document.size,
-                    mimeType = "image/gif"
+                    mimeType = "image/gif",
+                    width = it.thumbnail?.width ?: 0,
+                    height = it.thumbnail?.height ?: 0
                 )
             } else {
                 MediaUi.Document(
@@ -121,9 +155,26 @@ object MediaMapper {
                 )
             }
         }
-        is TdApi.MessageSticker -> MediaUi.StickerPlaceholder
+        is TdApi.MessageSticker -> content.sticker?.let { mapSticker(it) } ?: MediaUi.Unsupported
         is TdApi.MessageText -> null
         else -> MediaUi.Unsupported
+    }
+
+    fun mapSticker(sticker: TdApi.Sticker): MediaUi? {
+        val file = sticker.sticker ?: return null
+        val format = when (sticker.format) {
+            is TdApi.StickerFormatWebp -> StickerFormat.WEBP
+            is TdApi.StickerFormatTgs -> StickerFormat.TGS
+            is TdApi.StickerFormatWebm -> StickerFormat.WEBM
+            else -> return null
+        }
+        return MediaUi.Sticker(
+            fileId = file.id,
+            format = format,
+            width = sticker.width,
+            height = sticker.height,
+            emoji = sticker.emoji?.takeIf { it.isNotBlank() }
+        )
     }
 
     /** Largest size within [maxWidth], or the smallest size when all exceed it. */

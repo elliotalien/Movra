@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
@@ -67,6 +69,7 @@ internal fun VideoPlayerDialog(
     var positionMs by remember(uriString) { mutableStateOf(0L) }
     var durationMs by remember(uriString) { mutableStateOf(0L) }
     var seeking by remember(uriString) { mutableStateOf(false) }
+    var videoAspect by remember(uriString) { mutableStateOf<Float?>(null) }
 
     // Poll playback position while the dialog is open.
     LaunchedEffect(videoView, prepared, error) {
@@ -123,13 +126,26 @@ internal fun VideoPlayerDialog(
                 .fillMaxSize()
                 .background(Color.Black),
         ) {
+            // Letterbox the video at its own aspect ratio (rotation already
+            // applied by the platform) so it is never cropped or stretched.
+            val aspect = videoAspect
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .systemBarsPadding()
+                    .then(if (aspect != null) Modifier.aspectRatio(aspect) else Modifier.fillMaxSize()),
                 factory = { ctx ->
                     VideoView(ctx).apply {
                         setKeepScreenOn(true)
                         setVideoURI(videoUri)
-                        setOnPreparedListener {
+                        setOnPreparedListener { player ->
+                            fun updateAspect(width: Int, height: Int) {
+                                if (width > 0 && height > 0) videoAspect = width.toFloat() / height
+                            }
+                            updateAspect(player.videoWidth, player.videoHeight)
+                            player.setOnVideoSizeChangedListener { _, width, height ->
+                                updateAspect(width, height)
+                            }
                             prepared = true
                             start()
                             playing = true

@@ -61,11 +61,13 @@ internal fun groupAlbumMessages(messages: List<TdApi.Message>): List<ChatMessage
             val items = group.mapNotNull { message ->
                 when (val media = message.content?.let { MediaMapper.map(it) }) {
                     is MediaUi.Photo -> AlbumItem(
-                        message.id, media.fullFileId, media.thumbFileId, "image/jpeg", SaveKind.IMAGE
+                        message.id, media.fullFileId, media.thumbFileId, "image/jpeg", SaveKind.IMAGE,
+                        media.width, media.height
                     )
                     is MediaUi.Video -> AlbumItem(
                         message.id, media.fileId, media.thumbFileId,
-                        media.mimeType ?: "video/mp4", SaveKind.VIDEO
+                        media.mimeType ?: "video/mp4", SaveKind.VIDEO,
+                        media.width, media.height
                     )
                     else -> null
                 }

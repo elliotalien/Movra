@@ -46,6 +46,32 @@ class ThumbnailLoaderTest {
     }
 
     @Test
+    fun completeObserveDownloadsWholeFileAndIgnoresPrefix() = runTest {
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val client = CountingFakeClient(scope)
+        val loader = ThumbnailLoader(client, scope)
+
+        val state = loader.observe(9, complete = true)
+        assertEquals(0L, client.downloadFileQueries.single().limit)
+
+        fun update(completed: Boolean) = TdApi.UpdateFile().apply {
+            file = TdApi.File().apply {
+                id = 9
+                local = TdApi.LocalFile().apply {
+                    isDownloadingCompleted = completed
+                    downloadedPrefixSize = 1024
+                    path = "/cache/sticker9.tgs"
+                }
+            }
+        }
+        client.emitUpdate(update(completed = false))
+        assertTrue(state.value is ThumbnailState.Loading)
+
+        client.emitUpdate(update(completed = true))
+        assertEquals("/cache/sticker9.tgs", (state.value as ThumbnailState.Ready).path)
+    }
+
+    @Test
     fun completedUpdateFileResolvesToReadyPath() = runTest {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         val client = CountingFakeClient(scope)

@@ -304,9 +304,8 @@ internal fun MediaMessageContent(
                     icon = MovraIcon.Image,
                     label = "Photo",
                     onClick = openImageClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(4f / 3f),
+                    fitToMedia = true,
+                    mediaRatio = aspectRatioOf(media.width, media.height),
                 )
                 is MediaUi.Gif -> ThumbnailTile(
                     fileId = media.thumbFileId,
@@ -314,19 +313,12 @@ internal fun MediaMessageContent(
                     icon = MovraIcon.Image,
                     label = "GIF",
                     onClick = openImageClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f),
+                    fitToMedia = true,
+                    mediaRatio = aspectRatioOf(media.width, media.height),
                 )
                 is MediaUi.Video -> {
                     val badge = MediaMapper.formatDuration(media.durationSec)
-                    val modifier = if (media.isRound) {
-                        Modifier.size(200.dp)
-                    } else {
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 9f)
-                    }
+                    val modifier = if (media.isRound) Modifier.size(200.dp) else Modifier
                     val videoTarget = target
                     ThumbnailTile(
                         fileId = media.thumbFileId,
@@ -335,6 +327,8 @@ internal fun MediaMessageContent(
                         label = if (media.isRound) "Video note" else "Video",
                         badge = badge,
                         round = media.isRound,
+                        fitToMedia = !media.isRound,
+                        mediaRatio = aspectRatioOf(media.width, media.height),
                         showPlay = true,
                         loading = streamingFileId == media.fileId,
                         onClick = if (canDownload && videoTarget != null) {
@@ -389,12 +383,9 @@ internal fun MediaMessageContent(
                     onCancel = onCancel,
                     onOpen = onOpen,
                 )
-                is MediaUi.StickerPlaceholder -> ThumbnailTile(
-                    fileId = null,
-                    loader = null,
-                    icon = MovraIcon.Image,
-                    label = "Sticker",
-                    modifier = Modifier.size(132.dp),
+                is MediaUi.Sticker -> StickerContent(
+                    sticker = media,
+                    loader = thumbnailLoader,
                 )
                 is MediaUi.Unsupported -> Text(
                     text = "Unsupported message",
@@ -571,87 +562,123 @@ private fun AlbumGrid(
     onCancel: (fileId: Int) -> Unit,
     onOpen: (messageId: Long, fileId: Int, mimeType: String) -> Boolean,
 ) {
+    val maxHeight = mediaMaxHeight()
+    val cell: @Composable (AlbumItem, Modifier) -> Unit = { item, cellModifier ->
+        AlbumCell(
+            item = item,
+            loader = loader,
+            canDownload = canDownload,
+            itemState = downloadStates[item.fileId],
+            streamingFileId = streamingFileId,
+            onDownload = onDownload,
+            onPlayStream = onPlayStream,
+            onRetry = onRetry,
+            onCancel = onCancel,
+            onOpen = onOpen,
+            modifier = cellModifier,
+        )
+    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items.chunked(2).forEach { rowItems ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                rowItems.forEach { item ->
-                    val itemState = downloadStates[item.fileId]
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .aspectRatio(1f)
-                            .clip(MaterialTheme.shapes.medium),
-                    ) {
-                        ThumbnailTile(
-                            fileId = item.thumbFileId,
-                            loader = loader,
-                            icon = if (item.kind == SaveKind.VIDEO) MovraIcon.Video else MovraIcon.Image,
-                            label = if (item.kind == SaveKind.VIDEO) "Video" else "Photo",
-                            showPlay = item.kind == SaveKind.VIDEO,
-                            loading = streamingFileId == item.fileId,
-                            onClick = if (canDownload) {
-                                {
-                                    when (itemState?.status) {
-                                        DownloadStatus.DONE ->
-                                            onOpen(item.messageId, item.fileId, item.mimeType)
-                                        DownloadStatus.FAILED -> onRetry(item.fileId)
-                                        null -> if (item.kind == SaveKind.VIDEO) {
-                                            onPlayStream(
-                                                item.messageId,
-                                                item.fileId,
-                                                FileNames.sanitize(null, item.mimeType, Instant.now()),
-                                                item.mimeType,
-                                                item.kind,
-                                            )
-                                        } else {
-                                            onDownload(
-                                                item.messageId,
-                                                item.fileId,
-                                                FileNames.sanitize(null, item.mimeType, Instant.now()),
-                                                item.mimeType,
-                                                item.kind,
-                                            )
-                                        }
-                                        else -> Unit
-                                    }
-                                }
-                            } else null,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        if (canDownload) {
-                            MovraDownloadButton(
-                                state = itemState,
-                                onClick = {
-                                    if (itemState?.status == DownloadStatus.FAILED) {
-                                        onRetry(item.fileId)
-                                    } else {
-                                        onDownload(
-                                            item.messageId,
-                                            item.fileId,
-                                            FileNames.sanitize(null, item.mimeType, Instant.now()),
-                                            item.mimeType,
-                                            item.kind,
-                                        )
-                                    }
-                                },
-                                onCancel = { onCancel(item.fileId) },
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(8.dp),
-                            )
-                        }
+            if (rowItems.size == 1) {
+                val item = rowItems[0]
+                cell(item, Modifier.fitMedia(aspectRatioOf(item.width, item.height) ?: 1f, maxHeight))
+            } else {
+                // Each cell gets a width share equal to its aspect ratio, so the
+                // row has one common height and every item keeps its proportions.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    rowItems.forEach { item ->
+                        val ratio = (aspectRatioOf(item.width, item.height) ?: 1f)
+                            .coerceIn(ALBUM_MIN_RATIO, ALBUM_MAX_RATIO)
+                        cell(item, Modifier.weight(ratio).aspectRatio(ratio))
                     }
-                }
-                if (rowItems.size == 1) {
-                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
     }
 }
+
+@Composable
+private fun AlbumCell(
+    item: AlbumItem,
+    loader: ThumbnailLoader?,
+    canDownload: Boolean,
+    itemState: DownloadState?,
+    streamingFileId: Int?,
+    onDownload: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit,
+    onPlayStream: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit,
+    onRetry: (fileId: Int) -> Unit,
+    onCancel: (fileId: Int) -> Unit,
+    onOpen: (messageId: Long, fileId: Int, mimeType: String) -> Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.clip(MaterialTheme.shapes.medium)) {
+        ThumbnailTile(
+            fileId = item.thumbFileId,
+            loader = loader,
+            icon = if (item.kind == SaveKind.VIDEO) MovraIcon.Video else MovraIcon.Image,
+            label = if (item.kind == SaveKind.VIDEO) "Video" else "Photo",
+            showPlay = item.kind == SaveKind.VIDEO,
+            loading = streamingFileId == item.fileId,
+            onClick = if (canDownload) {
+                {
+                    when (itemState?.status) {
+                        DownloadStatus.DONE ->
+                            onOpen(item.messageId, item.fileId, item.mimeType)
+                        DownloadStatus.FAILED -> onRetry(item.fileId)
+                        null -> if (item.kind == SaveKind.VIDEO) {
+                            onPlayStream(
+                                item.messageId,
+                                item.fileId,
+                                FileNames.sanitize(null, item.mimeType, Instant.now()),
+                                item.mimeType,
+                                item.kind,
+                            )
+                        } else {
+                            onDownload(
+                                item.messageId,
+                                item.fileId,
+                                FileNames.sanitize(null, item.mimeType, Instant.now()),
+                                item.mimeType,
+                                item.kind,
+                            )
+                        }
+                        else -> Unit
+                    }
+                }
+            } else null,
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (canDownload) {
+            MovraDownloadButton(
+                state = itemState,
+                onClick = {
+                    if (itemState?.status == DownloadStatus.FAILED) {
+                        onRetry(item.fileId)
+                    } else {
+                        onDownload(
+                            item.messageId,
+                            item.fileId,
+                            FileNames.sanitize(null, item.mimeType, Instant.now()),
+                            item.mimeType,
+                            item.kind,
+                        )
+                    }
+                },
+                onCancel = { onCancel(item.fileId) },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp),
+            )
+        }
+    }
+}
+
+private const val ALBUM_MIN_RATIO = 0.5f
+private const val ALBUM_MAX_RATIO = 2f
 
 @Composable
 private fun DownloadFooter(
@@ -714,12 +741,14 @@ private fun ThumbnailTile(
     modifier: Modifier = Modifier,
     badge: String? = null,
     round: Boolean = false,
+    fitToMedia: Boolean = false,
+    mediaRatio: Float? = null,
     showPlay: Boolean = false,
     loading: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     val shape = if (round) CircleShape else MaterialTheme.shapes.medium
-    val thumbnailFlow = if (fileId != null) loader?.observe(fileId) else null
+    val thumbnailFlow = remember(loader, fileId) { if (fileId != null) loader?.observe(fileId) else null }
     val state: ThumbnailState? by (
         thumbnailFlow?.collectAsState()
             ?: remember { mutableStateOf<ThumbnailState?>(null) }
@@ -729,6 +758,16 @@ private fun ThumbnailTile(
         value = ready?.let { withContext(Dispatchers.IO) { decodeSampled(it.path) } }
     }
     val colors = MaterialTheme.colorScheme
+    // Size the tile to the media itself: known metadata first, then the
+    // decoded thumbnail, so nothing has to be cropped to fit a fixed frame.
+    val sizeModifier = if (fitToMedia) {
+        val ratio = mediaRatio
+            ?: bitmap?.let { aspectRatioOf(it.width, it.height) }
+            ?: DEFAULT_MEDIA_RATIO
+        Modifier.fitMedia(ratio, mediaMaxHeight())
+    } else {
+        Modifier
+    }
     val clickModifier = if (onClick != null) {
         Modifier.clickable(
             role = Role.Button,
@@ -741,6 +780,7 @@ private fun ThumbnailTile(
 
     Box(
         modifier = modifier
+            .then(sizeModifier)
             .clip(shape)
             .background(colors.surfaceVariant)
             .then(clickModifier)
@@ -753,7 +793,7 @@ private fun ThumbnailTile(
             Image(
                 bitmap = bitmap!!,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -818,6 +858,8 @@ private fun ThumbnailTile(
         }
     }
 }
+
+private const val DEFAULT_MEDIA_RATIO = 4f / 3f
 
 private fun decodeSampled(path: String, maxDim: Int = 560): ImageBitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
