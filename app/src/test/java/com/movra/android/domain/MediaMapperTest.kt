@@ -125,6 +125,7 @@ class MediaMapperTest {
                 height = h
                 emoji = "😀"
                 sticker = file(77)
+                thumbnail = TdApi.Thumbnail().apply { file = file(88) }
             }
         }
 
@@ -132,6 +133,7 @@ class MediaMapperTest {
     fun stickerMapsEveryFormatWithSize() {
         val webp = MediaMapper.map(stickerMessage(TdApi.StickerFormatWebp(), 512, 384)) as MediaUi.Sticker
         assertEquals(77, webp.fileId)
+        assertEquals(88, webp.thumbFileId)
         assertEquals(StickerFormat.WEBP, webp.format)
         assertEquals(512, webp.width)
         assertEquals(384, webp.height)
@@ -140,10 +142,23 @@ class MediaMapperTest {
             StickerFormat.TGS,
             (MediaMapper.map(stickerMessage(TdApi.StickerFormatTgs())) as MediaUi.Sticker).format
         )
-        assertEquals(
-            StickerFormat.WEBM,
-            (MediaMapper.map(stickerMessage(TdApi.StickerFormatWebm())) as MediaUi.Sticker).format
-        )
+        val webm = MediaMapper.map(stickerMessage(TdApi.StickerFormatWebm())) as MediaUi.Sticker
+        assertEquals(StickerFormat.WEBM, webm.format)
+        assertEquals(88, webm.thumbFileId)
+    }
+
+    @Test
+    fun stickerWithoutThumbnailHasNoThumbFile() {
+        val content = TdApi.MessageSticker().apply {
+            sticker = TdApi.Sticker().apply {
+                format = TdApi.StickerFormatWebm()
+                width = 512
+                height = 512
+                sticker = file(77)
+            }
+        }
+        val sticker = MediaMapper.map(content) as MediaUi.Sticker
+        assertNull(sticker.thumbFileId)
     }
 
     @Test

@@ -83,6 +83,10 @@ dependencies {
     implementation("io.github.tdlib-android:core:0.1.6")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
+    // In-process video decoding/playback (MediaCodec + AudioTrack). Avoids the
+    // phone's shared MediaPlayerService, which can wedge after MediaPlayer
+    // release and make videos freeze or play silently in other apps too.
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     implementation("androidx.datastore:datastore-preferences:1.1.1")

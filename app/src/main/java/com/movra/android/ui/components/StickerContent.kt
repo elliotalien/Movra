@@ -1,16 +1,11 @@
 package com.movra.android.ui.components
 
-import android.annotation.SuppressLint
-import android.content.Context
+import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
-import android.graphics.Matrix
-import android.graphics.SurfaceTexture
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
-import android.media.MediaPlayer
-import android.view.Surface
-import android.view.TextureView
 import android.widget.ImageView
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,11 +22,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -40,9 +36,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.LottieCompositionFactory
 import com.airbnb.lottie.compose.LottieAnimation
@@ -54,13 +47,9 @@ import com.movra.android.domain.ThumbnailState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.Executors
 import java.util.zip.GZIPInputStream
-import kotlin.math.min
 
 private val STICKER_MAX_SIDE = 180.dp
-
-private val releaseExecutor = Executors.newSingleThreadExecutor()
 
 /** Display size for a sticker: its own aspect ratio, longest side [maxSide]. */
 internal fun stickerSize(width: Int, height: Int, maxSide: Dp = STICKER_MAX_SIDE): DpSize {
@@ -70,7 +59,12 @@ internal fun stickerSize(width: Int, height: Int, maxSide: Dp = STICKER_MAX_SIDE
 
 /**
  * Renders a sticker in any format Telegram sends: static or animated WebP,
- * Lottie-based TGS and WebM video stickers. Animated formats loop forever.
+ * Lottie-based TGS and WebM video stickers.
+ *
+ * WebM stickers show their static thumbnail instead of starting a platform
+ * MediaPlayer for every sticker in view. Sticker lists can hold dozens of
+ * players at once, and tearing those down on this device's MediaTek/ColorOS
+ * stack can wedge the shared MediaPlayer service for the whole phone.
  */
 @Composable
 internal fun StickerContent(
@@ -78,6 +72,22 @@ internal fun StickerContent(
     loader: ThumbnailLoader?,
     modifier: Modifier = Modifier,
 ) {
+    val label = sticker.emoji?.let { "$it sticker" } ?: "Sticker"
+    Box(
+        modifier = modifier
+            .size(stickerSize(sticker.width, sticker.height))
+            .clearAndSetSemantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        when (sticker.format) {
+            StickerFormat.WEBP, StickerFormat.TGS -> AnimatedStickerFile(sticker, loader)
+            StickerFormat.WEBM -> WebmStickerThumbnail(sticker, loader)
+        }
+    }
+}
+
+@Composable
+private fun AnimatedStickerFile(sticker: MediaUi.Sticker, loader: ThumbnailLoader?) {
     val flow = remember(loader, sticker.fileId) { loader?.observe(sticker.fileId, complete = true) }
     val state: ThumbnailState? by (
         flow?.collectAsState() ?: remember { mutableStateOf<ThumbnailState?>(null) }
@@ -85,23 +95,48 @@ internal fun StickerContent(
     val path = (state as? ThumbnailState.Ready)?.path
     var failed by remember(path) { mutableStateOf(false) }
     val onError = { failed = true }
-    val label = sticker.emoji?.let { "$it sticker" } ?: "Sticker"
-
-    Box(
-        modifier = modifier
-            .size(stickerSize(sticker.width, sticker.height))
-            .clearAndSetSemantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        when {
-            path == null || failed || state is ThumbnailState.Failed ->
-                StickerPlaceholder(sticker.emoji)
-            sticker.format == StickerFormat.WEBP -> WebpSticker(path, onError)
-            sticker.format == StickerFormat.TGS -> TgsSticker(path, onError)
-            sticker.format == StickerFormat.WEBM -> WebmSticker(path, onError)
-        }
+    when {
+        path == null || failed || state is ThumbnailState.Failed ->
+            StickerPlaceholder(sticker.emoji)
+        sticker.format == StickerFormat.WEBP -> WebpSticker(path, onError)
+        else -> TgsSticker(path, onError)
     }
 }
+
+/**
+ * WebM stickers are videos, but this UI only needs a still preview. Telegram
+ * supplies a small image thumbnail for them, which avoids involving
+ * MediaPlayer/MediaCodec just to render a chat row.
+ */
+@Composable
+private fun WebmStickerThumbnail(sticker: MediaUi.Sticker, loader: ThumbnailLoader?) {
+    val thumbId = sticker.thumbFileId
+    val flow = remember(loader, thumbId) {
+        if (thumbId != null) loader?.observe(thumbId, complete = false) else null
+    }
+    val state: ThumbnailState? by (
+        flow?.collectAsState() ?: remember { mutableStateOf<ThumbnailState?>(null) }
+    )
+    val path = (state as? ThumbnailState.Ready)?.path
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, path) {
+        value = path?.let { withContext(Dispatchers.IO) { decodeStaticThumbnail(it) } }
+    }
+    val image = bitmap
+    if (path == null || image == null || state is ThumbnailState.Failed) {
+        StickerPlaceholder(sticker.emoji)
+    } else {
+        Image(
+            bitmap = image,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+private fun decodeStaticThumbnail(path: String): ImageBitmap? = runCatching {
+    BitmapFactory.decodeFile(path)?.asImageBitmap()
+}.getOrNull()
 
 @Composable
 private fun StickerPlaceholder(emoji: String?) {
@@ -196,127 +231,3 @@ private fun loadTgs(path: String): LottieComposition? = runCatching {
     val json = readTgsJson(File(path).readBytes())
     LottieCompositionFactory.fromJsonStringSync(json, "tgs:$path").value
 }.getOrNull()
-
-/** Muted, looping WebM playback on a TextureView, scaled to fit. */
-@Composable
-private fun WebmSticker(path: String, onError: () -> Unit) {
-    val currentOnError by rememberUpdatedState(onError)
-    var view by remember(path) { mutableStateOf<LoopingVideoView?>(null) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, view) {
-        val target = view
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_PAUSE -> target?.pause()
-                Lifecycle.Event.ON_RESUME -> target?.resume()
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { ctx -> LoopingVideoView(ctx, path) { currentOnError() }.also { view = it } },
-        onRelease = { it.release() },
-    )
-}
-
-@SuppressLint("ViewConstructor")
-private class LoopingVideoView(
-    context: Context,
-    private val path: String,
-    private val onError: () -> Unit,
-) : TextureView(context), TextureView.SurfaceTextureListener {
-
-    private var player: MediaPlayer? = null
-    private var surface: Surface? = null
-    private var videoWidth = 0
-    private var videoHeight = 0
-    private var prepared = false
-    private var paused = false
-
-    init {
-        isOpaque = false
-        surfaceTextureListener = this
-    }
-
-    override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
-        val s = Surface(texture)
-        surface = s
-        val mp = MediaPlayer()
-        player = mp
-        try {
-            mp.setSurface(s)
-            mp.setDataSource(path)
-            mp.isLooping = true
-            mp.setVolume(0f, 0f)
-            mp.setOnVideoSizeChangedListener { _, w, h ->
-                videoWidth = w
-                videoHeight = h
-                applyFit()
-            }
-            mp.setOnPreparedListener {
-                prepared = true
-                if (!paused) it.start()
-            }
-            mp.setOnErrorListener { _, _, _ ->
-                onError()
-                true
-            }
-            mp.prepareAsync()
-        } catch (e: Exception) {
-            release()
-            onError()
-        }
-    }
-
-    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = applyFit()
-
-    override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-        release()
-        return true
-    }
-
-    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        applyFit()
-    }
-
-    fun pause() {
-        paused = true
-        player?.takeIf { prepared && it.isPlaying }?.pause()
-    }
-
-    fun resume() {
-        paused = false
-        player?.takeIf { prepared && !it.isPlaying }?.start()
-    }
-
-    fun release() {
-        prepared = false
-        val oldPlayer = player
-        val oldSurface = surface
-        player = null
-        surface = null
-        if (oldPlayer == null && oldSurface == null) return
-        // MediaPlayer.release() can block for a while; keep it off the UI thread.
-        releaseExecutor.execute {
-            oldPlayer?.release()
-            oldSurface?.release()
-        }
-    }
-
-    /** TextureView stretches frames to its bounds; undo that so the video fits. */
-    private fun applyFit() {
-        val viewW = width.toFloat()
-        val viewH = height.toFloat()
-        if (videoWidth <= 0 || videoHeight <= 0 || viewW <= 0f || viewH <= 0f) return
-        val scale = min(viewW / videoWidth, viewH / videoHeight)
-        val sx = videoWidth * scale / viewW
-        val sy = videoHeight * scale / viewH
-        setTransform(Matrix().apply { setScale(sx, sy, viewW / 2f, viewH / 2f) })
-    }
-}

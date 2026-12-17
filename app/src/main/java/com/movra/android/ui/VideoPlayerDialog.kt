@@ -1,7 +1,7 @@
 package com.movra.android.ui
 
 import android.net.Uri
-import android.widget.VideoView
+import android.view.TextureView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,13 +43,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.ExoPlayer
 import com.movra.android.ui.components.MovraIcon
 import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Locale
 
 /**
- * Plays a downloaded video inside the app with the platform player.
+ * Plays a downloaded video inside the app with an in-process player.
  * Tap the video to show or hide the controls. Controls auto-hide while playing.
  */
 @Composable
@@ -64,22 +72,80 @@ internal fun VideoPlayerDialog(
     var prepared by remember(uriString) { mutableStateOf(false) }
     var playing by remember(uriString) { mutableStateOf(false) }
     var finished by remember(uriString) { mutableStateOf(false) }
-    var videoView by remember(uriString) { mutableStateOf<VideoView?>(null) }
     var controlsVisible by remember(uriString) { mutableStateOf(true) }
     var positionMs by remember(uriString) { mutableStateOf(0L) }
     var durationMs by remember(uriString) { mutableStateOf(0L) }
     var seeking by remember(uriString) { mutableStateOf(false) }
     var videoAspect by remember(uriString) { mutableStateOf<Float?>(null) }
 
+    val player = remember(videoUri) {
+        ExoPlayer.Builder(context).build().apply {
+            setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                    .build(),
+                true,
+            )
+        }
+    }
+
+    DisposableEffect(player, videoUri) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                when (playbackState) {
+                    Player.STATE_READY -> {
+                        prepared = true
+                        playing = player.playWhenReady
+                        val duration = player.duration
+                        if (duration != C.TIME_UNSET && duration > 0) durationMs = duration
+                        val size = player.videoSize
+                        if (size.width > 0 && size.height > 0) {
+                            videoAspect = size.width.toFloat() / size.height
+                        }
+                    }
+                    Player.STATE_ENDED -> {
+                        playing = false
+                        finished = true
+                        controlsVisible = true
+                    }
+                    else -> Unit
+                }
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (prepared && !finished) playing = playWhenReady
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0) {
+                    videoAspect = videoSize.width.toFloat() / videoSize.height
+                }
+            }
+
+            override fun onPlayerError(playbackError: PlaybackException) {
+                error = "This video cannot be played on this device."
+                playing = false
+            }
+        }
+        player.addListener(listener)
+        player.setMediaItem(MediaItem.fromUri(videoUri))
+        player.prepare()
+        player.playWhenReady = true
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+
     // Poll playback position while the dialog is open.
-    LaunchedEffect(videoView, prepared, error) {
-        val view = videoView ?: return@LaunchedEffect
+    LaunchedEffect(player, prepared, error) {
         while (true) {
             if (prepared && error == null) {
-                val duration = view.duration
-                if (duration > 0) durationMs = duration.toLong()
+                val duration = player.duration
+                if (duration != C.TIME_UNSET && duration > 0) durationMs = duration
                 if (!seeking) {
-                    positionMs = view.currentPosition.coerceAtLeast(0).toLong()
+                    positionMs = player.currentPosition.coerceAtLeast(0)
                 }
             }
             delay(250)
@@ -95,20 +161,20 @@ internal fun VideoPlayerDialog(
     }
 
     fun togglePlayPause() {
-        val view = videoView ?: return
         if (finished) {
-            view.seekTo(0)
-            view.start()
+            player.seekTo(0)
+            player.play()
             positionMs = 0L
             finished = false
             playing = true
+            controlsVisible = true
             return
         }
-        if (view.isPlaying) {
-            view.pause()
+        if (player.isPlaying) {
+            player.pause()
             playing = false
         } else {
-            view.start()
+            player.play()
             playing = true
         }
         controlsVisible = true
@@ -129,46 +195,24 @@ internal fun VideoPlayerDialog(
             // Letterbox the video at its own aspect ratio (rotation already
             // applied by the platform) so it is never cropped or stretched.
             val aspect = videoAspect
-            AndroidView(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .systemBarsPadding()
-                    .then(if (aspect != null) Modifier.aspectRatio(aspect) else Modifier.fillMaxSize()),
-                factory = { ctx ->
-                    VideoView(ctx).apply {
-                        setKeepScreenOn(true)
-                        setVideoURI(videoUri)
-                        setOnPreparedListener { player ->
-                            fun updateAspect(width: Int, height: Int) {
-                                if (width > 0 && height > 0) videoAspect = width.toFloat() / height
-                            }
-                            updateAspect(player.videoWidth, player.videoHeight)
-                            player.setOnVideoSizeChangedListener { _, width, height ->
-                                updateAspect(width, height)
-                            }
-                            prepared = true
-                            start()
-                            playing = true
-                            controlsVisible = true
+            key(videoUri) {
+                AndroidView(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .systemBarsPadding()
+                        .then(if (aspect != null) Modifier.aspectRatio(aspect) else Modifier.fillMaxSize()),
+                    factory = { ctx ->
+                        TextureView(ctx).apply {
+                            isOpaque = true
+                            keepScreenOn = true
+                            player.setVideoTextureView(this)
                         }
-                        setOnCompletionListener {
-                            playing = false
-                            finished = true
-                            controlsVisible = true
-                        }
-                        setOnErrorListener { _, _, _ ->
-                            error = "This video cannot be played on this device."
-                            playing = false
-                            true
-                        }
-                        videoView = this
-                    }
-                },
-                onRelease = { view ->
-                    view.stopPlayback()
-                    if (videoView === view) videoView = null
-                },
-            )
+                    },
+                    onRelease = { view ->
+                        runCatching { player.clearVideoTextureView(view) }
+                    },
+                )
+            }
 
             // Tap anywhere on the video to show or hide the controls.
             if (prepared && error == null) {
@@ -237,9 +281,8 @@ internal fun VideoPlayerDialog(
                             }
                         },
                         onValueChangeFinished = {
-                            val view = videoView
-                            if (view != null && durationMs > 0) {
-                                view.seekTo(positionMs.toInt())
+                            if (durationMs > 0) {
+                                player.seekTo(positionMs)
                                 if (finished && positionMs < durationMs) {
                                     finished = false
                                 }

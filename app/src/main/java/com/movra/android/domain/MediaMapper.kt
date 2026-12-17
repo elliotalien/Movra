@@ -49,6 +49,7 @@ sealed interface MediaUi {
     data class Album(val items: List<AlbumItem>) : MediaUi
     data class Sticker(
         val fileId: Int,
+        val thumbFileId: Int? = null,
         val format: StickerFormat,
         val width: Int,
         val height: Int,
@@ -170,6 +171,7 @@ object MediaMapper {
         }
         return MediaUi.Sticker(
             fileId = file.id,
+            thumbFileId = sticker.thumbnail?.file?.id,
             format = format,
             width = sticker.width,
             height = sticker.height,
