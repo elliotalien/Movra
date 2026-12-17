@@ -93,20 +93,26 @@ object PendingJobCodec {
 
 private val Context.pendingDataStore: DataStore<Preferences> by preferencesDataStore(name = "movra_pending")
 
+/** Storage for queued/in-flight download jobs; a seam so unit tests can fake it. */
+interface PendingJobs {
+    suspend fun saveAll(jobs: List<PendingJobRecord>)
+    suspend fun load(): List<PendingJobRecord>
+}
+
 /** Persists queued/in-flight download jobs so they can resume after process death. */
 class PendingJobsStore(
     context: Context,
     @Suppress("unused") private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-) {
+) : PendingJobs {
     private val dataStore = context.applicationContext.pendingDataStore
 
-    suspend fun saveAll(jobs: List<PendingJobRecord>) {
+    override suspend fun saveAll(jobs: List<PendingJobRecord>) {
         dataStore.edit { prefs ->
             if (jobs.isEmpty()) prefs.remove(KEY) else prefs[KEY] = PendingJobCodec.encode(jobs)
         }
     }
 
-    suspend fun load(): List<PendingJobRecord> {
+    override suspend fun load(): List<PendingJobRecord> {
         var result: List<PendingJobRecord> = emptyList()
         dataStore.edit { prefs -> result = PendingJobCodec.decode(prefs[KEY] ?: "") }
         return result

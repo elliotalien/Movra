@@ -1,6 +1,8 @@
 package com.movra.android.domain
 
 import android.net.Uri
+import com.movra.android.data.PendingJobRecord
+import com.movra.android.data.PendingJobs
 import com.movra.android.td.TdClient
 import com.movra.android.td.TdException
 import com.movra.android.td.TdNative
@@ -10,6 +12,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -24,8 +27,12 @@ class DownloadManagerTest {
         val downloadFileQueries = mutableListOf<TdApi.DownloadFile>()
         var expiredFileIds: Set<Int> = emptySet()
         var getMessageFileId: Int? = null
+        var missingMessageIds: Set<Long> = emptySet()
 
         override suspend fun <T : TdApi.Object> send(query: TdApi.Object): T {
+            if (query is TdApi.GetMessage && query.messageId in missingMessageIds) {
+                throw TdException(404, "Message not found")
+            }
             if (query is TdApi.GetMessage && getMessageFileId != null) {
                 @Suppress("UNCHECKED_CAST")
                 return TdApi.Message().apply {
@@ -82,6 +89,29 @@ class DownloadManagerTest {
             return 1
         }
     }
+
+    private class FakePendingJobs(var saved: List<PendingJobRecord> = emptyList()) : PendingJobs {
+        override suspend fun saveAll(jobs: List<PendingJobRecord>) {
+            saved = jobs
+        }
+
+        override suspend fun load(): List<PendingJobRecord> = saved
+    }
+
+    private fun partialUpdate(fileId: Int, path: String, downloaded: Long, size: Long) =
+        TdApi.UpdateFile().apply {
+            file = TdApi.File().apply {
+                id = fileId
+                this.size = size
+                local = TdApi.LocalFile().apply {
+                    this.path = path
+                    isDownloadingActive = true
+                    isDownloadingCompleted = false
+                    downloadedPrefixSize = downloaded
+                    downloadedSize = downloaded
+                }
+            }
+        }
 
     private fun completedUpdate(fileId: Int, path: String, size: Long) =
         TdApi.UpdateFile().apply {
@@ -199,6 +229,70 @@ class DownloadManagerTest {
         assertEquals(listOf(9L to 900L), refreshed)
         assertEquals(200, client.downloadFileQueries.last().fileId)
         assertEquals(DownloadStatus.DOWNLOADING, manager.states.value[200]?.status)
+    }
+
+    @Test
+    fun partiallyDownloadedFileIsNeverOfferedForPlayback() = runTest {
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val client = FakeClient(scope)
+        val manager = DownloadManager(client, MediaStoreSaver(FakeGateway(), UnconfinedTestDispatcher(testScheduler)), scope)
+        val source = File.createTempFile("movra-src", ".mp4").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+
+        manager.enqueue(1L, 101L, 1, "a.mp4", "video/mp4", SaveKind.VIDEO)
+        client.emitUpdate(partialUpdate(1, "/tdlib-files/temp/partial", downloaded = 1, size = 3))
+
+        assertEquals(DownloadStatus.DOWNLOADING, manager.states.value[1]?.status)
+        assertEquals(1L, manager.states.value[1]?.downloadedBytes)
+        assertNull(manager.states.value[1]?.localPath)
+
+        client.emitUpdate(completedUpdate(1, source.absolutePath, 3))
+
+        assertEquals(DownloadStatus.DONE, manager.states.value[1]?.status)
+        assertEquals(source.absolutePath, manager.states.value[1]?.localPath)
+    }
+
+    @Test
+    fun restoredJobUsesTheMessagesCurrentFileId() = runTest {
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val client = FakeClient(scope).apply { getMessageFileId = 200 }
+        val pending = FakePendingJobs(
+            listOf(PendingJobRecord(9L, 900L, 99, "x.mp4", "video/mp4", SaveKind.VIDEO))
+        )
+        val manager = DownloadManager(
+            client, MediaStoreSaver(FakeGateway(), UnconfinedTestDispatcher(testScheduler)), scope, pending
+        )
+
+        manager.restorePending()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(200), client.downloadFileQueries.map { it.fileId })
+        assertNull(manager.states.value[99])
+        assertEquals(DownloadStatus.DOWNLOADING, manager.states.value[200]?.status)
+        assertEquals(listOf(200), pending.saved.map { it.fileId })
+    }
+
+    @Test
+    fun restoredJobWhoseMessageIsGoneIsSkipped() = runTest {
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val client = FakeClient(scope).apply {
+            getMessageFileId = 200
+            missingMessageIds = setOf(900L)
+        }
+        val pending = FakePendingJobs(
+            listOf(
+                PendingJobRecord(9L, 900L, 99, "gone.mp4", "video/mp4", SaveKind.VIDEO),
+                PendingJobRecord(9L, 901L, 98, "kept.mp4", "video/mp4", SaveKind.VIDEO)
+            )
+        )
+        val manager = DownloadManager(
+            client, MediaStoreSaver(FakeGateway(), UnconfinedTestDispatcher(testScheduler)), scope, pending
+        )
+
+        manager.restorePending()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(200), client.downloadFileQueries.map { it.fileId })
+        assertEquals(listOf(901L), pending.saved.map { it.messageId })
     }
 
     @Test

@@ -31,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +62,6 @@ import com.movra.android.ui.ImageViewerDialog
 import com.movra.android.ui.VideoPlayerDialog
 import com.movra.android.ui.openSavedMedia
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
@@ -76,6 +74,12 @@ private data class DownloadTarget(
     val name: String,
     val mimeType: String,
     val kind: SaveKind,
+)
+
+private data class PendingOpen(
+    val messageId: Long,
+    val fileId: Int,
+    val mimeType: String,
 )
 
 private fun downloadTarget(media: MediaUi?, now: Instant): DownloadTarget? = when (media) {
@@ -146,16 +150,13 @@ fun MediaMessage(
             ?: remember { mutableStateOf(emptyMap<Int, DownloadState>()) }
     )
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var playingUri by remember(message.id) { mutableStateOf<String?>(null) }
     var viewingUri by remember(message.id) { mutableStateOf<String?>(null) }
-    var streamingFileId by remember(message.id) { mutableStateOf<Int?>(null) }
     MediaMessageContent(
         message = message,
         thumbnailLoader = thumbnailLoader,
         downloadStates = downloadStates,
         canDownload = downloadManager != null,
-        streamingFileId = streamingFileId,
         onOpen = { messageId, fileId, mimeType ->
             val saved = downloadManager?.savedUri(chatId, messageId, fileId)
             val local = downloadStates[fileId]?.localPath
@@ -180,26 +181,6 @@ fun MediaMessage(
                 else -> openSavedMedia(context, saved, mimeType)
             }
         },
-        onPlayStream = { messageId, fileId, displayName, mimeType, kind ->
-            val manager = downloadManager ?: return@MediaMessageContent
-            if (streamingFileId != null) return@MediaMessageContent
-            streamingFileId = fileId
-            scope.launch {
-                try {
-                    val path = manager.playablePath(
-                        chatId = chatId,
-                        messageId = messageId,
-                        fileId = fileId,
-                        displayName = displayName,
-                        mimeType = mimeType,
-                        kind = kind
-                    )
-                    if (path != null) playingUri = path
-                } finally {
-                    streamingFileId = null
-                }
-            }
-        },
         onDownload = { messageId, fileId, displayName, mimeType, kind ->
             downloadManager?.enqueue(chatId, messageId, fileId, displayName, mimeType, kind)
         },
@@ -221,9 +202,7 @@ internal fun MediaMessageContent(
     thumbnailLoader: ThumbnailLoader? = null,
     downloadStates: Map<Int, DownloadState> = emptyMap(),
     canDownload: Boolean = false,
-    streamingFileId: Int? = null,
     onDownload: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit = { _, _, _, _, _ -> },
-    onPlayStream: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit = { _, _, _, _, _ -> },
     onRetry: (fileId: Int) -> Unit = {},
     onCancel: (fileId: Int) -> Unit = {},
     onOpen: (messageId: Long, fileId: Int, mimeType: String) -> Boolean = { _, _, _ -> false },
@@ -233,37 +212,35 @@ internal fun MediaMessageContent(
         downloadTarget(message.media, Instant.now())
     }
     val targetState = target?.let { downloadStates[it.fileId] }
-    var pendingOpenFileId by remember(message.id) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(pendingOpenFileId, downloadStates) {
-        val fileId = pendingOpenFileId ?: return@LaunchedEffect
-        val pendingTarget = target?.takeIf { it.fileId == fileId }
-        if (pendingTarget == null) {
-            pendingOpenFileId = null
-            return@LaunchedEffect
-        }
-        val state = downloadStates[fileId]
-        if (state == null) return@LaunchedEffect
-        when (state.status) {
-            DownloadStatus.FAILED, DownloadStatus.CANCELLED -> pendingOpenFileId = null
+    // A file the user asked to open before it was downloaded. It opens once
+    // the whole file is saved: a partial file cannot be played or decoded.
+    var pendingOpen by remember(message.id) { mutableStateOf<PendingOpen?>(null) }
+    LaunchedEffect(pendingOpen, downloadStates) {
+        val pending = pendingOpen ?: return@LaunchedEffect
+        when (downloadStates[pending.fileId]?.status) {
+            DownloadStatus.FAILED, DownloadStatus.CANCELLED -> pendingOpen = null
             DownloadStatus.DONE -> {
-                onOpen(message.id, fileId, pendingTarget.mimeType)
-                pendingOpenFileId = null
+                onOpen(pending.messageId, pending.fileId, pending.mimeType)
+                pendingOpen = null
             }
             else -> Unit
         }
     }
-    val openImageClick: (() -> Unit)? = if (canDownload && target != null) {
+    val downloadAndOpen: (Long, Int, String, String, SaveKind) -> Unit =
+        { messageId, fileId, displayName, mimeType, kind ->
+            onDownload(messageId, fileId, displayName, mimeType, kind)
+            pendingOpen = PendingOpen(messageId, fileId, mimeType)
+        }
+    val openClick: (() -> Unit)? = if (canDownload && target != null) {
         {
             val opened = onOpen(message.id, target.fileId, target.mimeType)
             if (!opened) {
                 when (downloadStates[target.fileId]?.status) {
                     DownloadStatus.FAILED -> onRetry(target.fileId)
                     DownloadStatus.DONE -> Unit
-                    null, DownloadStatus.CANCELLED -> {
-                        onDownload(message.id, target.fileId, target.name, target.mimeType, target.kind)
-                        pendingOpenFileId = target.fileId
-                    }
-                    else -> pendingOpenFileId = target.fileId
+                    null, DownloadStatus.CANCELLED ->
+                        downloadAndOpen(message.id, target.fileId, target.name, target.mimeType, target.kind)
+                    else -> pendingOpen = PendingOpen(message.id, target.fileId, target.mimeType)
                 }
             }
         }
@@ -305,7 +282,7 @@ internal fun MediaMessageContent(
                     loader = thumbnailLoader,
                     icon = MovraIcon.Image,
                     label = "Photo",
-                    onClick = openImageClick,
+                    onClick = openClick,
                     fitToMedia = true,
                     mediaRatio = aspectRatioOf(media.width, media.height),
                 )
@@ -314,14 +291,13 @@ internal fun MediaMessageContent(
                     loader = thumbnailLoader,
                     icon = MovraIcon.Image,
                     label = "GIF",
-                    onClick = openImageClick,
+                    onClick = openClick,
                     fitToMedia = true,
                     mediaRatio = aspectRatioOf(media.width, media.height),
                 )
                 is MediaUi.Video -> {
                     val badge = MediaMapper.formatDuration(media.durationSec)
                     val modifier = if (media.isRound) Modifier.size(200.dp) else Modifier
-                    val videoTarget = target
                     ThumbnailTile(
                         fileId = media.thumbFileId,
                         loader = thumbnailLoader,
@@ -332,26 +308,8 @@ internal fun MediaMessageContent(
                         fitToMedia = !media.isRound,
                         mediaRatio = aspectRatioOf(media.width, media.height),
                         showPlay = true,
-                        loading = streamingFileId == media.fileId,
-                        onClick = if (canDownload && videoTarget != null) {
-                            {
-                                val opened = onOpen(message.id, videoTarget.fileId, videoTarget.mimeType)
-                                val status = downloadStates[videoTarget.fileId]?.status
-                                if (!opened) {
-                                    when (status) {
-                                        DownloadStatus.FAILED -> onRetry(videoTarget.fileId)
-                                        DownloadStatus.DONE -> Unit
-                                        else -> onPlayStream(
-                                            message.id,
-                                            videoTarget.fileId,
-                                            videoTarget.name,
-                                            videoTarget.mimeType,
-                                            videoTarget.kind,
-                                        )
-                                    }
-                                }
-                            }
-                        } else null,
+                        loading = pendingOpen?.fileId == media.fileId,
+                        onClick = openClick,
                         modifier = modifier,
                     )
                 }
@@ -378,9 +336,9 @@ internal fun MediaMessageContent(
                     loader = thumbnailLoader,
                     canDownload = canDownload,
                     downloadStates = downloadStates,
-                    streamingFileId = streamingFileId,
+                    openingFileId = pendingOpen?.fileId,
                     onDownload = onDownload,
-                    onPlayStream = onPlayStream,
+                    onDownloadAndOpen = downloadAndOpen,
                     onRetry = onRetry,
                     onCancel = onCancel,
                     onOpen = onOpen,
@@ -420,8 +378,8 @@ internal fun MediaMessageContent(
                                 DownloadStatus.DONE -> onOpen(message.id, target.fileId, target.mimeType)
                                 null -> {
                                     if (!onOpen(message.id, target.fileId, target.mimeType)) {
-                                        if (target.kind == SaveKind.VIDEO) {
-                                            onPlayStream(
+                                        if (target.mimeType.startsWith("image/")) {
+                                            downloadAndOpen(
                                                 message.id,
                                                 target.fileId,
                                                 target.name,
@@ -436,31 +394,16 @@ internal fun MediaMessageContent(
                                                 target.mimeType,
                                                 target.kind,
                                             )
-                                            if (target.mimeType.startsWith("image/")) {
-                                                pendingOpenFileId = target.fileId
-                                            }
                                         }
                                     }
                                 }
-                                else -> {
-                                    if (target.kind == SaveKind.VIDEO) {
-                                        onPlayStream(
-                                            message.id,
-                                            target.fileId,
-                                            target.name,
-                                            target.mimeType,
-                                            target.kind,
-                                        )
-                                    } else {
-                                        onDownload(
-                                            message.id,
-                                            target.fileId,
-                                            target.name,
-                                            target.mimeType,
-                                            target.kind,
-                                        )
-                                    }
-                                }
+                                else -> onDownload(
+                                    message.id,
+                                    target.fileId,
+                                    target.name,
+                                    target.mimeType,
+                                    target.kind,
+                                )
                             }
                         },
                         onCancel = { onCancel(target.fileId) },
@@ -557,9 +500,9 @@ private fun AlbumGrid(
     loader: ThumbnailLoader?,
     canDownload: Boolean,
     downloadStates: Map<Int, DownloadState>,
-    streamingFileId: Int?,
+    openingFileId: Int?,
     onDownload: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit,
-    onPlayStream: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit,
+    onDownloadAndOpen: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit,
     onRetry: (fileId: Int) -> Unit,
     onCancel: (fileId: Int) -> Unit,
     onOpen: (messageId: Long, fileId: Int, mimeType: String) -> Boolean,
@@ -571,9 +514,9 @@ private fun AlbumGrid(
             loader = loader,
             canDownload = canDownload,
             itemState = downloadStates[item.fileId],
-            streamingFileId = streamingFileId,
+            openingFileId = openingFileId,
             onDownload = onDownload,
-            onPlayStream = onPlayStream,
+            onDownloadAndOpen = onDownloadAndOpen,
             onRetry = onRetry,
             onCancel = onCancel,
             onOpen = onOpen,
@@ -609,9 +552,9 @@ private fun AlbumCell(
     loader: ThumbnailLoader?,
     canDownload: Boolean,
     itemState: DownloadState?,
-    streamingFileId: Int?,
+    openingFileId: Int?,
     onDownload: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit,
-    onPlayStream: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit,
+    onDownloadAndOpen: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit,
     onRetry: (fileId: Int) -> Unit,
     onCancel: (fileId: Int) -> Unit,
     onOpen: (messageId: Long, fileId: Int, mimeType: String) -> Boolean,
@@ -624,7 +567,7 @@ private fun AlbumCell(
             icon = if (item.kind == SaveKind.VIDEO) MovraIcon.Video else MovraIcon.Image,
             label = if (item.kind == SaveKind.VIDEO) "Video" else "Photo",
             showPlay = item.kind == SaveKind.VIDEO,
-            loading = streamingFileId == item.fileId,
+            loading = openingFileId == item.fileId,
             onClick = if (canDownload) {
                 {
                     when (itemState?.status) {
@@ -632,7 +575,7 @@ private fun AlbumCell(
                             onOpen(item.messageId, item.fileId, item.mimeType)
                         DownloadStatus.FAILED -> onRetry(item.fileId)
                         null -> if (item.kind == SaveKind.VIDEO) {
-                            onPlayStream(
+                            onDownloadAndOpen(
                                 item.messageId,
                                 item.fileId,
                                 FileNames.sanitize(null, item.mimeType, Instant.now()),

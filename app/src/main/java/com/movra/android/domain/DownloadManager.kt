@@ -1,7 +1,7 @@
 package com.movra.android.domain
 
 import com.movra.android.data.PendingJobRecord
-import com.movra.android.data.PendingJobsStore
+import com.movra.android.data.PendingJobs
 import com.movra.android.td.TdClient
 import com.movra.android.td.TdException
 import kotlinx.coroutines.CancellationException
@@ -13,9 +13,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import org.drinkless.tdlib.TdApi
 import java.io.File
 
@@ -27,6 +25,11 @@ data class DownloadState(
     val downloadedBytes: Long = 0L,
     val totalBytes: Long = 0L,
     val error: String? = null,
+    /**
+     * TDLib's local copy, set only once the whole file is there. While a
+     * download runs TDLib reports a temp file with missing parts, which no
+     * player or decoder can open, so that path is never published.
+     */
     val localPath: String? = null
 )
 
@@ -50,7 +53,7 @@ class DownloadManager(
     private val client: TdClient,
     private val saver: MediaStoreSaver,
     private val scope: CoroutineScope,
-    private val pendingStore: PendingJobsStore? = null,
+    private val pendingStore: PendingJobs? = null,
     private val savedUriFor: (chatId: Long, messageId: Long, fileId: Int) -> String? = { _, _, _ -> null }
 ) {
     /** Set by the visible chat screen so retry-refreshes update its bubbles. */
@@ -60,30 +63,6 @@ class DownloadManager(
     fun savedUri(chatId: Long, messageId: Long, fileId: Int): String? =
         savedUriFor(chatId, messageId, fileId)
 
-    /**
-     * Starts the download (if needed) and waits for TDLib to create the local
-     * file. The path is playable while the download is still running.
-     */
-    suspend fun playablePath(
-        chatId: Long,
-        messageId: Long,
-        fileId: Int,
-        displayName: String,
-        mimeType: String,
-        kind: SaveKind
-    ): String? {
-        enqueue(chatId, messageId, fileId, displayName, mimeType, kind)
-        _states.value[fileId]?.localPath?.let { return it }
-        return withTimeoutOrNull(STREAM_WAIT_MS) {
-            states.first { map ->
-                val state = map[fileId]
-                state == null ||
-                    state.localPath != null ||
-                    state.status == DownloadStatus.FAILED ||
-                    state.status == DownloadStatus.CANCELLED
-            }[fileId]?.localPath
-        }
-    }
     private data class Job(
         val chatId: Long,
         val messageId: Long,
@@ -121,13 +100,37 @@ class DownloadManager(
         scope.launch { store.saveAll(pending) }
     }
 
-    /** Re-enqueues jobs that were queued/in flight when the process died. */
+    /**
+     * Re-enqueues jobs that were queued/in flight when the process died.
+     * TDLib file ids only last as long as the client that issued them, so a
+     * saved id may now belong to a different file: each job's file is looked
+     * up again from its message.
+     */
     fun restorePending() {
         val store = pendingStore ?: return
         scope.launch {
             store.load().forEach { saved ->
-                enqueue(saved.chatId, saved.messageId, saved.fileId, saved.displayName, saved.mimeType, saved.kind)
+                val fileId = try {
+                    currentFileId(saved.chatId, saved.messageId)
+                } catch (e: TdException) {
+                    null
+                } ?: return@forEach
+                enqueue(saved.chatId, saved.messageId, fileId, saved.displayName, saved.mimeType, saved.kind)
             }
+        }
+    }
+
+    /** The id TDLib currently uses for the downloadable file of a message. */
+    private suspend fun currentFileId(chatId: Long, messageId: Long): Int? {
+        val message = client.send<TdApi.Message>(TdApi.GetMessage(chatId, messageId))
+        return when (val media = message.content?.let { MediaMapper.map(it) }) {
+            is MediaUi.Photo -> media.fullFileId
+            is MediaUi.Video -> media.fileId
+            is MediaUi.Voice -> media.fileId
+            is MediaUi.Audio -> media.fileId
+            is MediaUi.Document -> media.fileId
+            is MediaUi.Gif -> media.fileId
+            else -> null
         }
     }
 
@@ -184,17 +187,7 @@ class DownloadManager(
         val job = jobs[fileId] ?: return
         scope.launch {
             try {
-                val message = client.send<TdApi.Message>(TdApi.GetMessage(job.chatId, job.messageId))
-                val fresh = message.content?.let { MediaMapper.map(it) }
-                val freshId = when (fresh) {
-                    is MediaUi.Photo -> fresh.fullFileId
-                    is MediaUi.Video -> fresh.fileId
-                    is MediaUi.Voice -> fresh.fileId
-                    is MediaUi.Audio -> fresh.fileId
-                    is MediaUi.Document -> fresh.fileId
-                    is MediaUi.Gif -> fresh.fileId
-                    else -> null
-                }
+                val freshId = currentFileId(job.chatId, job.messageId)
                 if (freshId != null && freshId != fileId) {
                     jobs.remove(fileId)
                     _states.value = _states.value - fileId
@@ -214,7 +207,6 @@ class DownloadManager(
         val state = _states.value[file.id] ?: return
         if (state.status == DownloadStatus.CANCELLED || state.status == DownloadStatus.DONE) return
         val local = file.local
-        val localPath = local?.path?.takeIf { it.isNotEmpty() } ?: state.localPath
         val total = when {
             file.size > 0 -> file.size
             file.expectedSize > 0 -> file.expectedSize
@@ -226,7 +218,7 @@ class DownloadManager(
                     status = DownloadStatus.DOWNLOADING,
                     downloadedBytes = local.downloadedSize,
                     totalBytes = total,
-                    localPath = localPath
+                    localPath = local.path
                 )
             )
             finishDownload(job, file)
@@ -234,8 +226,7 @@ class DownloadManager(
             setState(
                 state.copy(
                     downloadedBytes = local?.downloadedSize ?: state.downloadedBytes,
-                    totalBytes = total,
-                    localPath = localPath
+                    totalBytes = total
                 )
             )
         }
@@ -254,13 +245,6 @@ class DownloadManager(
                         TdApi.DownloadFile(fileId, PRIORITY, 0L, 0L, false)
                     )
                     val local = file.local
-                    val localPath = local?.path?.takeIf { it.isNotEmpty() }
-                    if (localPath != null) {
-                        val current = _states.value[fileId]
-                        if (current != null && current.status == DownloadStatus.DOWNLOADING && current.localPath != localPath) {
-                            setState(current.copy(localPath = localPath))
-                        }
-                    }
                     if (local?.isDownloadingCompleted == true && !local.path.isNullOrEmpty()) {
                         finishDownload(job, file)
                     }
@@ -306,7 +290,7 @@ class DownloadManager(
                         status = DownloadStatus.DONE,
                         downloadedBytes = total,
                         totalBytes = total,
-                        localPath = _states.value[job.fileId]?.localPath ?: local.path?.takeIf { it.isNotEmpty() }
+                        localPath = local.path
                     )
                 )
                 _completions.tryEmit(
@@ -368,6 +352,5 @@ class DownloadManager(
     private companion object {
         const val MAX_CONCURRENT = 2
         const val PRIORITY = 32
-        const val STREAM_WAIT_MS = 45_000L
     }
 }
