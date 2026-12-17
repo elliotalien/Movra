@@ -30,9 +30,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,7 +57,6 @@ fun DownloadsScreen(
     BackHandler { onBack() }
     val records by store.records.collectAsState()
     val context = LocalContext.current
-    var viewingUri by remember { mutableStateOf<String?>(null) }
 
     DownloadsContent(
         records = records,
@@ -68,7 +64,7 @@ fun DownloadsScreen(
         onOpenRecord = { record ->
             val mime = mimeFromName(record.name)
             if (mime.startsWith("image/")) {
-                viewingUri = record.savedUri
+                context.startActivity(ImageViewerActivity.intent(context, record.savedUri, mime))
             } else {
                 openSavedMedia(context, record.savedUri, mime)
             }
@@ -76,9 +72,6 @@ fun DownloadsScreen(
         onOpenSettings = onOpenSettings,
         modifier = modifier,
     )
-    viewingUri?.let { uri ->
-        ImageViewerDialog(uriString = uri, onDismiss = { viewingUri = null })
-    }
 }
 
 @Composable

@@ -123,13 +123,13 @@ components:
     typography: "{typography.body-large}"
     rounded: "{rounded.md}"
   download-button-idle:
-    backgroundColor: "{colors.signal-green}"
+    backgroundColor: "#0000008C"
     textColor: "{colors.signal-ink}"
     rounded: "{rounded.xl}"
     size: "48px"
   download-button-done:
-    backgroundColor: "{colors.green-tint}"
-    textColor: "{colors.dark-ink}"
+    backgroundColor: "{colors.signal-ink}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.xl}"
     size: "48px"
   download-button-failed:
@@ -242,14 +242,14 @@ Media tiles clip to 14dp; round video notes clip to a circle. Album items are sq
 
 **Chat rows.** A 44dp Paper Muted tile (14dp radius) holds the first letter of the chat name. The title is `titleMedium`; the date is `labelSmall` in Muted Ink; the preview is `bodyMedium` in Muted Ink with a single-line ellipsis. Rows ripple inside a 14dp rounded clip.
 
-**Media messages.** No chat bubbles. A message is a column up to 360dp wide: a flush media plate, optional caption in `bodyLarge`, then a footer with timestamp and the 48dp download button. Incoming messages align to the text start; outgoing messages align to the end. Photos use a 4:3 plate, videos 16:9, round notes a 200dp circle; voice, audio, and documents use a Paper Muted horizontal plate with a Paper Raised icon well. Albums use a two-column grid with the download button overlaid at the bottom-right of each tile.
+**Media messages.** No chat bubbles. A message is a column up to 360dp wide: a flush media plate, optional caption in `bodyLarge`, then a footer with timestamp and the 48dp download button. Incoming messages align to the text start; outgoing messages align to the end. Photos use a 4:3 plate, videos 16:9, round notes a 200dp circle; voice, audio, and documents use a Paper Muted horizontal plate with a Paper Raised icon well. Albums use a two-column grid; tapping a tile downloads it if needed and opens it in the full-screen viewer, where the download button lives.
 
-**Signature component — Download button.** A 48dp circle that always carries a spoken label and 48dp target.
-- Idle/cancelled: Signal Green fill, download glyph.
-- Queued: Paper Muted fill with a 1dp outline and centered green spinner; tap cancels.
-- Downloading: same shell, green progress arc with tabular percent label; tap cancels.
-- Done: Green Tint fill, green-tinted check glyph; tap saves again.
-- Failed: Danger Tint fill, Danger retry glyph; tap retries, and the error text sits beside the button.
+**Signature component — Download button.** A 48dp circle carrying a spoken label and 48dp target. In the full-screen image and video viewers it sits top-right beside the close disc, in the same quiet ink scrim style with a white download glyph; tapping saves the file to DCIM/MOVRA again, showing a spinner then a check. Audio/document rows keep it in the message footer.
+- Idle/cancelled: translucent ink disc with a hairline white border, white download glyph.
+- Queued: same disc with a centered white spinner; tap cancels.
+- Downloading: same shell, white progress arc with tabular percent label; tap cancels.
+- Done: paper disc, ink check glyph; tap saves again.
+- Failed: Danger Tint fill, Danger retry glyph; tap retries, and the error text sits beside the timestamp.
 
 **Media plates.** Placeholder art is an authored line icon plus a short label (Photo, Video, Media, Sticker) on Paper Muted. Duration badges are solid ink scrim chips with white `labelSmall` text at the bottom-right (bottom-center for round notes). Loaded images and video posters keep their own aspect ratio and are never cropped (`ContentScale.Fit`); loaded stickers sit directly on the bubble and animated formats loop.
 

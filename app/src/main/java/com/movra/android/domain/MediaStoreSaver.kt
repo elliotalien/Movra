@@ -72,32 +72,41 @@ open class MediaStoreSaver(
 ) {
 
     open suspend fun save(source: File, displayName: String, mimeType: String, kind: SaveKind): String =
-        withContext(ioDispatcher) {
-            val relativePath = when (kind) {
-                SaveKind.IMAGE, SaveKind.VIDEO -> "DCIM/MOVRA"
-                SaveKind.AUDIO, SaveKind.DOCUMENT -> "Download/MOVRA"
-            }
-            val values = mapOf<String, Any?>(
-                MediaStore.MediaColumns.DISPLAY_NAME to displayName,
-                MediaStore.MediaColumns.MIME_TYPE to mimeType,
-                MediaStore.MediaColumns.RELATIVE_PATH to relativePath,
-                MediaStore.MediaColumns.IS_PENDING to 1
-            )
-            val uri = gateway.insert(kind, values)
-                ?: throw IOException("MediaStore insert failed for $displayName")
-            try {
-                val out = gateway.openOutput(uri)
-                    ?: throw IOException("openOutputStream returned null for $displayName")
-                out.use { output ->
-                    source.inputStream().use { input -> input.copyTo(output) }
-                }
-                gateway.update(uri, mapOf(MediaStore.MediaColumns.IS_PENDING to 0))
-                uri
-            } catch (e: Exception) {
-                gateway.delete(uri)
-                throw e
-            }
+        saveStream(displayName, mimeType, kind) { source.inputStream() }
+
+    /** Saves bytes from an already-openable source (file path or content URI). */
+    open suspend fun saveStream(
+        displayName: String,
+        mimeType: String,
+        kind: SaveKind,
+        openInput: () -> java.io.InputStream?,
+    ): String = withContext(ioDispatcher) {
+        val relativePath = when (kind) {
+            SaveKind.IMAGE, SaveKind.VIDEO -> "DCIM/MOVRA"
+            SaveKind.AUDIO, SaveKind.DOCUMENT -> "Download/MOVRA"
         }
+        val values = mapOf<String, Any?>(
+            MediaStore.MediaColumns.DISPLAY_NAME to displayName,
+            MediaStore.MediaColumns.MIME_TYPE to mimeType,
+            MediaStore.MediaColumns.RELATIVE_PATH to relativePath,
+            MediaStore.MediaColumns.IS_PENDING to 1
+        )
+        val uri = gateway.insert(kind, values)
+            ?: throw IOException("MediaStore insert failed for $displayName")
+        try {
+            val out = gateway.openOutput(uri)
+                ?: throw IOException("openOutputStream returned null for $displayName")
+            val input = openInput() ?: throw IOException("openInput returned null for $displayName")
+            out.use { output ->
+                input.use { stream -> stream.copyTo(output) }
+            }
+            gateway.update(uri, mapOf(MediaStore.MediaColumns.IS_PENDING to 0))
+            uri
+        } catch (e: Exception) {
+            gateway.delete(uri)
+            throw e
+        }
+    }
 
     /** Deletes a previously saved entry (e.g. a save that finished after cancel). */
     open fun deleteSaved(uri: String) {

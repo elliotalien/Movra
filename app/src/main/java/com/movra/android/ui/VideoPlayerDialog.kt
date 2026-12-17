@@ -2,27 +2,39 @@ package com.movra.android.ui
 
 import android.net.Uri
 import android.view.TextureView
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,56 +42,90 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import com.movra.android.domain.MediaRequest
+import com.movra.android.domain.MediaRuntime
+import com.movra.android.domain.SaveKind
 import com.movra.android.ui.components.MovraIcon
+import com.movra.android.ui.components.MovraSpinner
 import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Locale
 
 /**
- * Plays a downloaded video inside the app with an in-process player.
- * Tap the video to show or hide the controls. Controls auto-hide while playing.
+ * Full-screen player. Saved files play locally; everything else streams from
+ * TDLib through a bounded-range DataSource (no complete-file download).
+ * Tap the video to show or hide the controls.
  */
+@OptIn(UnstableApi::class)
 @Composable
-internal fun VideoPlayerDialog(
-    uriString: String,
+internal fun VideoPlayerScreen(
+    request: MediaRequest,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    val videoUri = remember(uriString) {
-        if (uriString.startsWith("/")) Uri.fromFile(File(uriString)) else Uri.parse(uriString)
-    }
-    var error by remember(uriString) { mutableStateOf<String?>(null) }
-    var prepared by remember(uriString) { mutableStateOf(false) }
-    var playing by remember(uriString) { mutableStateOf(false) }
-    var finished by remember(uriString) { mutableStateOf(false) }
-    var controlsVisible by remember(uriString) { mutableStateOf(true) }
-    var positionMs by remember(uriString) { mutableStateOf(0L) }
-    var durationMs by remember(uriString) { mutableStateOf(0L) }
-    var seeking by remember(uriString) { mutableStateOf(false) }
-    var videoAspect by remember(uriString) { mutableStateOf<Float?>(null) }
+    var error by remember(request) { mutableStateOf<String?>(null) }
+    var prepared by remember(request) { mutableStateOf(false) }
+    var playing by remember(request) { mutableStateOf(false) }
+    var finished by remember(request) { mutableStateOf(false) }
+    var controlsVisible by remember(request) { mutableStateOf(true) }
+    var positionMs by remember(request) { mutableStateOf(0L) }
+    var durationMs by remember(request) { mutableStateOf(0L) }
+    var seeking by remember(request) { mutableStateOf(false) }
+    var videoAspect by remember(request) { mutableStateOf<Float?>(null) }
+    var showLoading by remember(request) { mutableStateOf(false) }
+    var buffering by remember(request) { mutableStateOf(true) }
+    var retryToken by remember(request) { mutableIntStateOf(0) }
+    val cacheKey = remember(request) { request.stableCacheKey("video") }
+    val streaming = request.savedUri == null
+    rememberVideoCacheLease(cacheKey, streaming)
 
-    val player = remember(videoUri) {
+    val player = remember(request.savedUri, request.fileId, retryToken, cacheKey) {
         ExoPlayer.Builder(context).build().apply {
+            repeatMode = if (request.loop || request.kind == SaveKind.VIDEO && request.loop) {
+                Player.REPEAT_MODE_ONE
+            } else {
+                Player.REPEAT_MODE_OFF
+            }
             setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -87,14 +133,44 @@ internal fun VideoPlayerDialog(
                     .build(),
                 true,
             )
+            val saved = request.savedUri
+            if (!saved.isNullOrBlank()) {
+                val uri = if (saved.startsWith("/")) Uri.fromFile(File(saved)) else Uri.parse(saved)
+                setMediaItem(MediaItem.fromUri(uri))
+            } else {
+                val client = MediaRuntime.client
+                val cache = MediaRuntime.cache
+                if (client != null && cache != null && request.fileId != 0) {
+                    val factory = cache.videoDataSourceFactory(
+                        client = client,
+                        fileId = request.fileId,
+                        fallbackSizeBytes = request.sizeBytes,
+                        cacheKey = cacheKey,
+                    )
+                    val mediaSource = ProgressiveMediaSource.Factory(factory)
+                        .createMediaSource(
+                            MediaItem.Builder()
+                                .setUri("td://file/${request.fileId}")
+                                .setMimeType(request.mimeType.takeIf { it.isNotBlank() })
+                                .build(),
+                        )
+                    setMediaSource(mediaSource)
+                }
+            }
+            prepare()
+            playWhenReady = true
         }
     }
 
-    DisposableEffect(player, videoUri) {
+    DisposableEffect(player, request) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 when (playbackState) {
+                    Player.STATE_BUFFERING -> {
+                        buffering = true
+                    }
                     Player.STATE_READY -> {
+                        buffering = false
                         prepared = true
                         playing = player.playWhenReady
                         val duration = player.duration
@@ -105,6 +181,7 @@ internal fun VideoPlayerDialog(
                         }
                     }
                     Player.STATE_ENDED -> {
+                        buffering = false
                         playing = false
                         finished = true
                         controlsVisible = true
@@ -124,21 +201,33 @@ internal fun VideoPlayerDialog(
             }
 
             override fun onPlayerError(playbackError: PlaybackException) {
-                error = "This video cannot be played on this device."
+                error = if (request.savedUri == null) {
+                    "Couldn't stream this video. Check your connection."
+                } else {
+                    "This video cannot be played on this device."
+                }
+                buffering = false
                 playing = false
             }
         }
         player.addListener(listener)
-        player.setMediaItem(MediaItem.fromUri(videoUri))
-        player.prepare()
-        player.playWhenReady = true
         onDispose {
             player.removeListener(listener)
             player.release()
         }
     }
 
-    // Poll playback position while the dialog is open.
+    BackHandler(onBack = onDismiss)
+
+    LaunchedEffect(prepared, buffering, error) {
+        if ((!prepared || buffering) && error == null) {
+            delay(200)
+            showLoading = true
+        } else {
+            showLoading = false
+        }
+    }
+
     LaunchedEffect(player, prepared, error) {
         while (true) {
             if (prepared && error == null) {
@@ -152,11 +241,10 @@ internal fun VideoPlayerDialog(
         }
     }
 
-    // Hide the controls after a short time while the video plays.
-    LaunchedEffect(controlsVisible, playing, prepared) {
-        if (controlsVisible && playing && prepared) {
-            delay(3000)
-            controlsVisible = false
+    LaunchedEffect(controlsVisible, playing, prepared, seeking) {
+        if (controlsVisible && playing && prepared && !seeking) {
+            delay(3500)
+            if (!seeking) controlsVisible = false
         }
     }
 
@@ -180,175 +268,377 @@ internal fun VideoPlayerDialog(
         controlsVisible = true
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black),
-        ) {
-            // Letterbox the video at its own aspect ratio (rotation already
-            // applied by the platform) so it is never cropped or stretched.
-            val aspect = videoAspect
-            key(videoUri) {
-                AndroidView(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .systemBarsPadding()
-                        .then(if (aspect != null) Modifier.aspectRatio(aspect) else Modifier.fillMaxSize()),
-                    factory = { ctx ->
-                        TextureView(ctx).apply {
-                            isOpaque = true
-                            keepScreenOn = true
-                            player.setVideoTextureView(this)
-                        }
-                    },
-                    onRelease = { view ->
-                        runCatching { player.clearVideoTextureView(view) }
-                    },
-                )
-            }
-
-            // Tap anywhere on the video to show or hide the controls.
-            if (prepared && error == null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) {
-                            controlsVisible = !controlsVisible
-                        },
-                )
-            }
-
-            if (prepared && error == null && (!playing || finished) && (controlsVisible || finished)) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.55f))
-                        .clickable { togglePlayPause() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    MovraIcon(
-                        icon = MovraIcon.Play,
-                        contentDescription = if (finished) "Replay" else "Play",
-                        size = 28.dp,
-                        tint = Color.White,
-                    )
-                }
-            }
-
-            if (prepared && error == null && controlsVisible) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .background(Color.Black.copy(alpha = 0.55f))
-                        .navigationBarsPadding()
-                        .padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(
-                        onClick = { togglePlayPause() },
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        MovraIcon(
-                            icon = if (playing && !finished) MovraIcon.Pause else MovraIcon.Play,
-                            contentDescription = if (playing && !finished) "Pause" else "Play",
-                            tint = Color.White,
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Slider(
-                        value = if (durationMs > 0) {
-                            (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
-                        } else {
-                            0f
-                        },
-                        onValueChange = { fraction ->
-                            seeking = true
-                            if (durationMs > 0) {
-                                positionMs = (fraction * durationMs).toLong()
-                            }
-                        },
-                        onValueChangeFinished = {
-                            if (durationMs > 0) {
-                                player.seekTo(positionMs)
-                                if (finished && positionMs < durationMs) {
-                                    finished = false
-                                }
-                            }
-                            seeking = false
-                        },
-                        modifier = Modifier.weight(1f),
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color.White,
-                            activeTrackColor = Color.White,
-                            inactiveTrackColor = Color.White.copy(alpha = 0.3f),
-                        ),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "${formatTime(positionMs)} / ${formatTime(durationMs)}",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-            }
-
-            IconButton(
-                onClick = onDismiss,
+        val aspect = videoAspect
+        key(request.savedUri, request.fileId, retryToken) {
+            AndroidView(
                 modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .statusBarsPadding()
-                    .padding(8.dp)
+                    .align(Alignment.Center)
+                    .then(
+                        if (aspect != null) Modifier.aspectRatio(aspect)
+                        else Modifier.fillMaxSize(),
+                    ),
+                factory = { ctx ->
+                    TextureView(ctx).apply {
+                        isOpaque = true
+                        keepScreenOn = true
+                        player.setVideoTextureView(this)
+                    }
+                },
+                onRelease = { view ->
+                    runCatching { player.clearVideoTextureView(view) }
+                },
+            )
+        }
+
+        if (prepared && error == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        controlsVisible = !controlsVisible
+                    },
+            )
+        }
+
+        if (showLoading && error == null) {
+            MovraSpinner(
+                modifier = Modifier.align(Alignment.Center),
+                color = Color.White.copy(alpha = 0.85f),
+                size = 28.dp,
+                strokeWidth = 2.dp,
+            )
+        }
+
+        AnimatedVisibility(
+            visible = prepared && error == null && (!playing || finished) &&
+                (controlsVisible || finished),
+            enter = fadeIn(tween(200)) + scaleIn(tween(200), initialScale = 0.9f),
+            exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.94f),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f)),
+                    .background(Color.Black.copy(alpha = 0.38f))
+                    .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                    .clickable(role = Role.Button) { togglePlayPause() },
+                contentAlignment = Alignment.Center,
             ) {
                 MovraIcon(
-                    icon = MovraIcon.Close,
-                    contentDescription = "Close",
+                    icon = if (finished) MovraIcon.Retry else MovraIcon.Play,
+                    contentDescription = if (finished) "Replay" else "Play",
+                    modifier = if (finished) Modifier else Modifier.offset(x = 1.5.dp),
+                    size = if (finished) 26.dp else 28.dp,
                     tint = Color.White,
                 )
             }
+        }
 
-            error?.let { message ->
-                Column(
+        AnimatedVisibility(
+            visible = controlsVisible,
+            enter = fadeIn(tween(220)),
+            exit = fadeOut(tween(180)),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
                     modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(140.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Black.copy(alpha = 0.68f),
+                                    Color.Transparent,
+                                ),
+                            ),
+                        ),
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(220.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.88f),
+                                ),
+                            ),
+                        ),
+                )
+
+                MediaDownloadButton(
+                    request = request,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .then(Modifier.displayCutoutPadding())
+                        .statusBarsPadding()
+                        .padding(end = 10.dp, top = 6.dp),
+                )
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .then(Modifier.displayCutoutPadding())
+                        .statusBarsPadding()
+                        .padding(start = 10.dp, top = 6.dp)
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                    )
-                    if (uriString.startsWith("content://")) {
-                        TextButton(
-                            onClick = {
-                                if (openSavedMedia(context, uriString, "video/*")) onDismiss()
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.34f))
+                            .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MovraIcon(
+                            icon = MovraIcon.Close,
+                            contentDescription = "Close",
+                            size = 18.dp,
+                            tint = Color.White,
+                        )
+                    }
+                }
+
+                if (prepared && error == null) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
+                    ) {
+                        VideoSeekBar(
+                            positionMs = positionMs,
+                            durationMs = durationMs,
+                            scrubbing = seeking,
+                            onScrubStart = { seeking = true },
+                            onScrub = { positionMs = it },
+                            onScrubEnd = { targetMs ->
+                                if (durationMs > 0) {
+                                    player.seekTo(targetMs.coerceIn(0L, durationMs))
+                                    if (finished && targetMs < durationMs) finished = false
+                                }
+                                seeking = false
                             },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(30.dp),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .clickable(role = Role.Button) { togglePlayPause() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                MovraIcon(
+                                    icon = when {
+                                        finished -> MovraIcon.Retry
+                                        playing -> MovraIcon.Pause
+                                        else -> MovraIcon.Play
+                                    },
+                                    contentDescription = when {
+                                        finished -> "Replay"
+                                        playing -> "Pause"
+                                        else -> "Play"
+                                    },
+                                    modifier = if (!playing && !finished) {
+                                        Modifier.offset(x = 1.dp)
+                                    } else {
+                                        Modifier
+                                    },
+                                    size = 22.dp,
+                                    tint = Color.White,
+                                )
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
                             Text(
-                                text = "Open with another app",
-                                color = MaterialTheme.colorScheme.inversePrimary,
+                                text = buildAnnotatedString {
+                                    withStyle(
+                                        SpanStyle(color = Color.White.copy(alpha = 0.94f)),
+                                    ) {
+                                        append(formatTime(positionMs))
+                                    }
+                                    withStyle(
+                                        SpanStyle(color = Color.White.copy(alpha = 0.42f)),
+                                    ) {
+                                        append("  /  ${formatTime(durationMs)}")
+                                    }
+                                },
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    letterSpacing = 0.6.sp,
+                                    fontFeatureSettings = "tnum",
+                                ),
                             )
                         }
                     }
                 }
             }
         }
+
+        error?.let { message ->
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                )
+                TextButton(
+                    onClick = {
+                        error = null
+                        prepared = false
+                        finished = false
+                        buffering = true
+                        retryToken += 1
+                    },
+                ) {
+                    Text(
+                        text = "Try again",
+                        color = Color.White.copy(alpha = 0.85f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoSeekBar(
+    positionMs: Long,
+    durationMs: Long,
+    scrubbing: Boolean,
+    onScrubStart: () -> Unit,
+    onScrub: (Long) -> Unit,
+    onScrubEnd: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val fraction = if (durationMs > 0) {
+        (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction,
+        animationSpec = tween(
+            durationMillis = if (scrubbing) 0 else 180,
+            easing = LinearEasing,
+        ),
+        label = "seekProgress",
+    )
+    val progress = if (scrubbing) fraction else animatedFraction
+    var widthPx by remember { mutableFloatStateOf(0f) }
+    val currentOnScrubStart by rememberUpdatedState(onScrubStart)
+    val currentOnScrub by rememberUpdatedState(onScrub)
+    val currentOnScrubEnd by rememberUpdatedState(onScrubEnd)
+    val currentDuration by rememberUpdatedState(durationMs)
+
+    Canvas(
+        modifier = modifier
+            .onSizeChanged { widthPx = it.width.toFloat() }
+            .semantics {
+                contentDescription = "Video position"
+                progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
+                stateDescription = "${formatTime(positionMs)} of ${formatTime(durationMs)}"
+                setProgress { value ->
+                    val total = currentDuration
+                    if (total > 0) {
+                        val target = (value.coerceIn(0f, 1f) * total).toLong()
+                        currentOnScrub(target)
+                        currentOnScrubEnd(target)
+                        true
+                    } else {
+                        false
+                    }
+                }
+            }
+            .pointerInput(widthPx, durationMs) {
+                if (widthPx <= 0f || durationMs <= 0L) return@pointerInput
+                val inset = 6.dp.toPx()
+                val usableWidth = (size.width - inset * 2f).coerceAtLeast(1f)
+                fun msAt(x: Float): Long =
+                    ((x - inset) / usableWidth).coerceIn(0f, 1f).let { (it * durationMs).toLong() }
+
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    currentOnScrubStart()
+                    var lastMs = msAt(down.position.x)
+                    currentOnScrub(lastMs)
+                    down.consume()
+                    drag(down.id) { change ->
+                        lastMs = msAt(change.position.x)
+                        currentOnScrub(lastMs)
+                        change.consume()
+                    }
+                    currentOnScrubEnd(lastMs)
+                }
+            },
+    ) {
+        val inset = 6.dp.toPx()
+        val startX = inset
+        val endX = size.width - inset
+        val centerY = size.height / 2f
+        val stroke = 3.dp.toPx()
+        val thumbRadius = if (scrubbing) 6.5.dp.toPx() else 4.5.dp.toPx()
+
+        drawLine(
+            color = Color.White.copy(alpha = 0.22f),
+            start = Offset(startX, centerY),
+            end = Offset(endX, centerY),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        val thumbX = startX + (endX - startX) * progress
+        if (progress > 0f) {
+            drawLine(
+                color = Color.White,
+                start = Offset(startX, centerY),
+                end = Offset(thumbX, centerY),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
+        if (scrubbing) {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.18f),
+                radius = 14.dp.toPx(),
+                center = Offset(thumbX, centerY),
+                style = androidx.compose.ui.graphics.drawscope.Fill,
+            )
+        }
+        drawCircle(
+            color = Color.White,
+            radius = thumbRadius,
+            center = Offset(thumbX, centerY),
+        )
     }
 }
 

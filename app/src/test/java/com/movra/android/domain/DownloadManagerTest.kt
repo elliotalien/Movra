@@ -127,6 +127,23 @@ class DownloadManagerTest {
         }
 
     @Test
+    fun enqueueSkipsMessageAlreadySavedInEarlierSession() = runTest {
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val client = FakeClient(scope)
+        val manager = DownloadManager(
+            client,
+            MediaStoreSaver(FakeGateway(), UnconfinedTestDispatcher(testScheduler)),
+            scope,
+            savedUriFor = { _, _, _ -> "content://media/saved/1" },
+        )
+
+        manager.enqueue(1L, 101L, 1, "a.mp4", "video/mp4", SaveKind.VIDEO)
+
+        assertEquals(0, client.downloadFileQueries.size)
+        assertEquals(DownloadStatus.DONE, manager.states.value[1]?.status)
+    }
+
+    @Test
     fun onlyTwoDownloadsStartAtOnce() = runTest {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         val client = FakeClient(scope)

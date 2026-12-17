@@ -111,9 +111,13 @@ class DownloadHistoryStore(
             val current = DownloadHistoryCodec.decode(prefs[KEY] ?: "")
             val duplicate = current.any { existing ->
                 existing.savedUri == record.savedUri ||
-                    (record.chatId != 0L &&
+                    // Key the message by chat + message id: TDLib file ids
+                    // can be reassigned, which previously made every open
+                    // look like a brand-new download.
+                    (record.chatId != 0L && record.messageId != 0L &&
                         existing.chatId == record.chatId &&
-                        existing.messageId == record.messageId &&
+                        existing.messageId == record.messageId) ||
+                    (existing.chatId == 0L && existing.messageId == 0L &&
                         existing.fileId == record.fileId)
             }
             if (!duplicate) {

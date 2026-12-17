@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
@@ -27,9 +28,10 @@ import com.movra.android.domain.DownloadStatus
 import kotlin.math.roundToInt
 
 /**
- * The MOVRA download affordance: the one place signal green carries an action.
- * Idle: download arrow. Queued/downloading: progress ring, tap cancels.
- * Done: check. Failed: retry glyph. Always a 48dp target with a spoken label.
+ * The MOVRA download affordance, designed to sit on top of a media plate.
+ * Idle: translucent ink disc with a white download arrow. Queued/downloading:
+ * white progress ring, tap cancels. Done: paper disc with an ink check.
+ * Failed: danger retry glyph. Always a 48dp target with a spoken label.
  */
 @Composable
 fun MovraDownloadButton(
@@ -43,15 +45,14 @@ fun MovraDownloadButton(
     val active = status == DownloadStatus.QUEUED || status == DownloadStatus.DOWNLOADING
     val background = when (status) {
         DownloadStatus.FAILED -> colors.errorContainer
-        DownloadStatus.DONE -> colors.tertiaryContainer
-        DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING -> colors.surfaceVariant
-        else -> colors.tertiary
+        DownloadStatus.DONE -> Color.White
+        DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING -> Color.Black.copy(alpha = 0.55f)
+        else -> Color.Black.copy(alpha = 0.55f)
     }
     val foreground = when (status) {
-        DownloadStatus.FAILED -> colors.onErrorContainer
-        DownloadStatus.DONE -> colors.onTertiaryContainer
-        DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING -> colors.onSurface
-        else -> colors.onTertiary
+        DownloadStatus.FAILED -> colors.error
+        DownloadStatus.DONE -> Color(0xFF161A18)
+        else -> Color.White
     }
     val percent = if (status == DownloadStatus.DOWNLOADING) {
         val total = state?.totalBytes ?: 0L
@@ -73,8 +74,8 @@ fun MovraDownloadButton(
         modifier = modifier
             .size(48.dp)
             .then(
-                if (active) {
-                    Modifier.border(1.dp, colors.outline.copy(alpha = 0.5f), CircleShape)
+                if (status != DownloadStatus.DONE) {
+                    Modifier.border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
                 } else {
                     Modifier
                 }
@@ -100,10 +101,10 @@ fun MovraDownloadButton(
                 tint = foreground,
                 size = 21.dp,
             )
-            DownloadStatus.QUEUED -> MovraSpinner(color = colors.tertiary, size = 20.dp, strokeWidth = 2.dp)
+            DownloadStatus.QUEUED -> MovraSpinner(color = Color.White, size = 20.dp, strokeWidth = 2.dp)
             DownloadStatus.DOWNLOADING -> {
-                val track = colors.outlineVariant
-                val accent = colors.tertiary
+                val track = Color.White.copy(alpha = 0.28f)
+                val accent = Color.White
                 val progress = percent ?: 0
                 Canvas(modifier = Modifier.size(32.dp)) {
                     val stroke = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)

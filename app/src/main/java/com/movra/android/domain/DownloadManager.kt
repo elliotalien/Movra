@@ -43,6 +43,12 @@ data class DownloadRecord(
     val messageId: Long = 0L
 )
 
+data class DownloadFailure(
+    val fileId: Int,
+    val name: String,
+    val error: String,
+)
+
 /**
  * Queueing wrapper over TDLib `downloadFile`: at most [MAX_CONCURRENT]
  * active transfers, progress from `updateFile`, completion streamed into
@@ -77,6 +83,14 @@ class DownloadManager(
 
     private val _completions = MutableSharedFlow<DownloadRecord>(replay = 16, extraBufferCapacity = 64)
     val completions: SharedFlow<DownloadRecord> = _completions.asSharedFlow()
+
+    private val _failures = MutableSharedFlow<DownloadFailure>(extraBufferCapacity = 32)
+    val failures: SharedFlow<DownloadFailure> = _failures.asSharedFlow()
+
+    /** Local cache copies fetched only for inline GIF/animation playback. */
+    private val _previewPaths = MutableStateFlow<Map<Int, String>>(emptyMap())
+    val previewPaths: StateFlow<Map<Int, String>> = _previewPaths.asStateFlow()
+    private val previewJobs = mutableSetOf<Int>()
 
     private val jobs = mutableMapOf<Int, Job>()
     private val finishing = mutableSetOf<Int>()
@@ -137,14 +151,58 @@ class DownloadManager(
     init {
         scope.launch {
             client.updates.collect { update ->
-                if (update is TdApi.UpdateFile) onFileUpdate(update.file)
+                if (update is TdApi.UpdateFile) {
+                    onFileUpdate(update.file)
+                    onPreviewUpdate(update.file)
+                }
             }
+        }
+    }
+
+    /**
+     * Fetches an animation into TDLib's cache so it can loop inline in chat.
+     * This is a preview only: nothing is saved to the gallery and no
+     * completion notification is emitted.
+     */
+    fun ensurePreview(fileId: Int) {
+        if (_previewPaths.value.containsKey(fileId) || !previewJobs.add(fileId)) return
+        scope.launch {
+            try {
+                val file = client.send<TdApi.File>(
+                    TdApi.DownloadFile(fileId, PREVIEW_PRIORITY, 0L, 0L, false)
+                )
+                val local = file.local
+                if (local?.isDownloadingCompleted == true && !local.path.isNullOrEmpty()) {
+                    _previewPaths.value = _previewPaths.value + (fileId to local.path)
+                    previewJobs.remove(fileId)
+                    MediaRuntime.cache?.trackStreamedFile(fileId, local.downloadedSize)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                previewJobs.remove(fileId)
+            }
+        }
+    }
+
+    private fun onPreviewUpdate(file: TdApi.File) {
+        if (file.id !in previewJobs) return
+        val local = file.local
+        if (local?.isDownloadingCompleted == true && !local.path.isNullOrEmpty()) {
+            _previewPaths.value = _previewPaths.value + (file.id to local.path)
+            previewJobs.remove(file.id)
         }
     }
 
     fun enqueue(chatId: Long, messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) {
         val current = _states.value[fileId]
         if (current != null && current.status != DownloadStatus.FAILED && current.status != DownloadStatus.CANCELLED) {
+            return
+        }
+        // Already saved in an earlier session for this message: don't fetch
+        // and save a second copy just because TDLib handed out a new file id.
+        if (savedUriFor(chatId, messageId, fileId) != null) {
+            setState(DownloadState(fileId, DownloadStatus.DONE))
             return
         }
         val job = Job(chatId, messageId, fileId, displayName, mimeType, kind)
@@ -308,15 +366,17 @@ class DownloadManager(
                 throw e
             } catch (e: Exception) {
                 if (generation(job.fileId) == capturedGeneration) {
+                    val message = e.message ?: "Save failed"
                     setState(
                         DownloadState(
                             fileId = job.fileId,
                             status = DownloadStatus.FAILED,
                             downloadedBytes = local.downloadedSize,
                             totalBytes = file.size,
-                            error = e.message ?: "Save failed"
+                            error = message
                         )
                     )
+                    _failures.tryEmit(DownloadFailure(job.fileId, job.displayName, message))
                 }
             } finally {
                 finishing.remove(job.fileId)
@@ -332,6 +392,7 @@ class DownloadManager(
     private fun fail(fileId: Int, error: String) {
         val state = _states.value[fileId] ?: return
         setState(state.copy(status = DownloadStatus.FAILED, error = error))
+        _failures.tryEmit(DownloadFailure(fileId, jobs[fileId]?.displayName.orEmpty(), error))
         active.remove(fileId)
         queue.remove(fileId)
         persistPending()
@@ -352,5 +413,6 @@ class DownloadManager(
     private companion object {
         const val MAX_CONCURRENT = 2
         const val PRIORITY = 32
+        const val PREVIEW_PRIORITY = 4
     }
 }

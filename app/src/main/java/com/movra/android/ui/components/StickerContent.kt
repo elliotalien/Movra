@@ -4,6 +4,8 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.view.TextureView
 import android.widget.ImageView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
@@ -36,12 +39,19 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.LottieCompositionFactory
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieConstants
+import com.movra.android.domain.MediaRuntime
 import com.movra.android.domain.MediaUi
 import com.movra.android.domain.StickerFormat
+import com.movra.android.domain.TdMediaDataSource
 import com.movra.android.domain.ThumbnailLoader
 import com.movra.android.domain.ThumbnailState
 import kotlinx.coroutines.Dispatchers
@@ -61,15 +71,16 @@ internal fun stickerSize(width: Int, height: Int, maxSide: Dp = STICKER_MAX_SIDE
  * Renders a sticker in any format Telegram sends: static or animated WebP,
  * Lottie-based TGS and WebM video stickers.
  *
- * WebM stickers show their static thumbnail instead of starting a platform
- * MediaPlayer for every sticker in view. Sticker lists can hold dozens of
- * players at once, and tearing those down on this device's MediaTek/ColorOS
- * stack can wedge the shared MediaPlayer service for the whole phone.
+ * WebM stickers loop through an in-process ExoPlayer (muted) once the full
+ * file is cached; the static thumbnail stands in while it loads. Using
+ * ExoPlayer keeps decoding off the device's shared MediaPlayer service,
+ * which can wedge on this MediaTek/ColorOS stack.
  */
 @Composable
 internal fun StickerContent(
     sticker: MediaUi.Sticker,
     loader: ThumbnailLoader?,
+    cacheKey: String = "",
     modifier: Modifier = Modifier,
 ) {
     val label = sticker.emoji?.let { "$it sticker" } ?: "Sticker"
@@ -81,7 +92,7 @@ internal fun StickerContent(
     ) {
         when (sticker.format) {
             StickerFormat.WEBP, StickerFormat.TGS -> AnimatedStickerFile(sticker, loader)
-            StickerFormat.WEBM -> WebmStickerThumbnail(sticker, loader)
+            StickerFormat.WEBM -> WebmStickerThumbnail(sticker, loader, cacheKey)
         }
     }
 }
@@ -103,13 +114,13 @@ private fun AnimatedStickerFile(sticker: MediaUi.Sticker, loader: ThumbnailLoade
     }
 }
 
-/**
- * WebM stickers are videos, but this UI only needs a still preview. Telegram
- * supplies a small image thumbnail for them, which avoids involving
- * MediaPlayer/MediaCodec just to render a chat row.
- */
 @Composable
-private fun WebmStickerThumbnail(sticker: MediaUi.Sticker, loader: ThumbnailLoader?) {
+private fun WebmStickerThumbnail(sticker: MediaUi.Sticker, loader: ThumbnailLoader?, cacheKey: String) {
+    val client = MediaRuntime.client
+    if (client != null) {
+        WebmStickerPlayer(sticker.fileId, cacheKey)
+        return
+    }
     val thumbId = sticker.thumbFileId
     val flow = remember(loader, thumbId) {
         if (thumbId != null) loader?.observe(thumbId, complete = false) else null
@@ -132,6 +143,56 @@ private fun WebmStickerThumbnail(sticker: MediaUi.Sticker, loader: ThumbnailLoad
             modifier = Modifier.fillMaxSize(),
         )
     }
+}
+
+/** Loops a WebM sticker, muted, streamed through an in-process ExoPlayer. */
+@OptIn(UnstableApi::class)
+@Composable
+private fun WebmStickerPlayer(fileId: Int, cacheKey: String) {
+    val context = LocalContext.current
+    val key = cacheKey.ifBlank { "sticker-$fileId" }
+    com.movra.android.ui.rememberVideoCacheLease(key)
+    val player = remember(fileId, key) {
+        val client = MediaRuntime.client
+        val cache = MediaRuntime.cache
+        ExoPlayer.Builder(context).build().apply {
+            volume = 0f
+            repeatMode = Player.REPEAT_MODE_ONE
+            if (client != null && cache != null) {
+                val factory = cache.videoDataSourceFactory(
+                    client = client,
+                    fileId = fileId,
+                    fallbackSizeBytes = 0L,
+                    cacheKey = key,
+                )
+                val source = ProgressiveMediaSource.Factory(factory)
+                    .createMediaSource(
+                        MediaItem.Builder()
+                            .setUri("td://file/$fileId")
+                            .setMimeType("video/webm")
+                            .build(),
+                    )
+                setMediaSource(source)
+            }
+            prepare()
+            playWhenReady = true
+        }
+    }
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { ctx ->
+            TextureView(ctx).apply {
+                isOpaque = false
+                player.setVideoTextureView(this)
+            }
+        },
+        onRelease = { view ->
+            runCatching { player.clearVideoTextureView(view) }
+        },
+    )
 }
 
 private fun decodeStaticThumbnail(path: String): ImageBitmap? = runCatching {

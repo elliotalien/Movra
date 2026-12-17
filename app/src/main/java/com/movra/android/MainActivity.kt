@@ -35,6 +35,8 @@ import com.movra.android.domain.ChatListViewModel
 import com.movra.android.domain.ChatViewModel
 import com.movra.android.domain.DownloadManager
 import com.movra.android.domain.DownloadNotifier
+import com.movra.android.domain.MediaCache
+import com.movra.android.domain.MediaRuntime
 import com.movra.android.domain.MediaStoreSaver
 import com.movra.android.td.MissingApiCredentialsException
 import com.movra.android.td.TdClient
@@ -113,18 +115,32 @@ class MainActivity : ComponentActivity() {
                         val mediaSaver = remember { MediaStoreSaver.create(this@MainActivity) }
                         val historyStore = remember { DownloadHistoryStore(this@MainActivity, tdScope) }
                         val pendingStore = remember { PendingJobsStore(this@MainActivity, tdScope) }
+                        val app = application as MovraApplication
+                        val mediaCache = remember { app.mediaCache }
+                        val savedUriLookup: (Long, Long, Int) -> String? = remember(historyStore) {
+                            { chatId, messageId, fileId ->
+                                val records = historyStore.records.value
+                                // TDLib file ids can change between launches, so a
+                                // message's saved copy is keyed by chat + message.
+                                (records.firstOrNull {
+                                    it.chatId == chatId && it.messageId == messageId
+                                } ?: records.firstOrNull {
+                                    it.chatId == 0L && it.messageId == 0L && it.fileId == fileId
+                                })?.savedUri
+                            }
+                        }
                         val downloadManager = remember(client) {
                             DownloadManager(
                                 client = client,
                                 saver = mediaSaver,
                                 scope = tdScope,
                                 pendingStore = pendingStore,
-                                savedUriFor = { chatId, messageId, fileId ->
-                                    historyStore.records.value.firstOrNull {
-                                        it.chatId == chatId && it.messageId == messageId && it.fileId == fileId
-                                    }?.savedUri
-                                }
+                                savedUriFor = savedUriLookup,
                             )
+                        }
+                        DisposableEffect(client, downloadManager, mediaCache) {
+                            MediaRuntime.install(client, downloadManager, mediaCache, savedUriLookup)
+                            onDispose { MediaRuntime.clear() }
                         }
                         val notifier = remember { DownloadNotifier(this@MainActivity) }
                         val updateViewModel: AppUpdateViewModel = viewModel()
@@ -134,6 +150,15 @@ class MainActivity : ComponentActivity() {
                         var showSettings by remember { mutableStateOf(false) }
                         var askedNotifPerm by remember { mutableStateOf(false) }
                         var restoredPending by remember { mutableStateOf(false) }
+                        val cacheStats by mediaCache.stats.collectAsState()
+                        LaunchedEffect(authState) {
+                            withContext(Dispatchers.IO) { mediaCache.refreshStats() }
+                        }
+                        LaunchedEffect(showSettings) {
+                            if (showSettings) {
+                                withContext(Dispatchers.IO) { mediaCache.refreshStats() }
+                            }
+                        }
 
                         LaunchedEffect(client) {
                             downloadManager.completions.collect { record ->
@@ -149,6 +174,11 @@ class MainActivity : ComponentActivity() {
                                     }
                                     notifier.notifyCompleted(record)
                                 }
+                            }
+                        }
+                        LaunchedEffect(downloadManager) {
+                            downloadManager.failures.collect { failure ->
+                                notifier.notifyFailed(failure.fileId, failure.name, failure.error)
                             }
                         }
                         LaunchedEffect(authState) {
@@ -179,6 +209,24 @@ class MainActivity : ComponentActivity() {
                                     doLogout()
                                 },
                                 onBack = { showSettings = false },
+                                cacheStats = cacheStats,
+                                onSelectCacheLimit = { newLimit ->
+                                    composeScope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            app.currentImageLoader()
+                                            mediaCache.setCacheLimit(newLimit)
+                                            mediaCache.refreshStats()
+                                        }
+                                    }
+                                },
+                                onClearCache = {
+                                    composeScope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            mediaCache.clearCache(client)
+                                            mediaCache.refreshStats()
+                                        }
+                                    }
+                                },
                             )
                         } else if (selected == null) {
                             ChatListScreen(
@@ -226,6 +274,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        (application as? MovraApplication)?.mediaCache?.flushMetadata()
     }
 
     override fun onDestroy() {

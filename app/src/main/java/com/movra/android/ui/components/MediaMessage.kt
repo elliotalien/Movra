@@ -1,7 +1,11 @@
 package com.movra.android.ui.components
 
-import android.graphics.BitmapFactory
-import android.util.LruCache
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.view.TextureView
+import android.widget.ImageView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,9 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -47,19 +51,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import coil.compose.AsyncImagePainter
+import coil.compose.rememberAsyncImagePainter
+import coil.imageLoader
 import com.movra.android.domain.AlbumItem
+import com.movra.android.domain.CacheBucket
 import com.movra.android.domain.ChatMessageUi
 import com.movra.android.domain.DownloadManager
 import com.movra.android.domain.DownloadState
 import com.movra.android.domain.DownloadStatus
 import com.movra.android.domain.FileNames
 import com.movra.android.domain.MediaMapper
+import com.movra.android.domain.MediaRequest
 import com.movra.android.domain.MediaUi
 import com.movra.android.domain.SaveKind
 import com.movra.android.domain.ThumbnailLoader
-import com.movra.android.domain.ThumbnailState
-import com.movra.android.ui.ImageViewerDialog
-import com.movra.android.ui.VideoPlayerDialog
+import com.movra.android.domain.TdImage
+import com.movra.android.ui.ImageViewerActivity
+import com.movra.android.ui.VideoPlayerActivity
 import com.movra.android.ui.openSavedMedia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -149,51 +164,49 @@ fun MediaMessage(
         downloadManager?.states?.collectAsState()
             ?: remember { mutableStateOf(emptyMap<Int, DownloadState>()) }
     )
+    val previewPaths by (
+        downloadManager?.previewPaths?.collectAsState()
+            ?: remember { mutableStateOf(emptyMap<Int, String>()) }
+    )
     val context = LocalContext.current
-    var playingUri by remember(message.id) { mutableStateOf<String?>(null) }
-    var viewingUri by remember(message.id) { mutableStateOf<String?>(null) }
+    val savedUri: (Int) -> String? = { fileId ->
+        downloadManager?.savedUri(chatId, message.id, fileId)
+    }
     MediaMessageContent(
         message = message,
         thumbnailLoader = thumbnailLoader,
         downloadStates = downloadStates,
         canDownload = downloadManager != null,
-        onOpen = { messageId, fileId, mimeType ->
-            val saved = downloadManager?.savedUri(chatId, messageId, fileId)
-            val local = downloadStates[fileId]?.localPath
-            when {
-                mimeType.startsWith("video/") -> {
-                    val playable = saved ?: local
-                    if (playable == null) false
-                    else {
-                        playingUri = playable
-                        true
-                    }
-                }
-                mimeType.startsWith("image/") -> {
-                    val viewable = saved ?: local
-                    if (viewable == null) false
-                    else {
-                        viewingUri = viewable
-                        true
-                    }
-                }
-                saved == null -> false
-                else -> openSavedMedia(context, saved, mimeType)
+        chatId = chatId,
+        savedUri = savedUri,
+        onOpenMedia = { request ->
+            val withSaved = if (request.savedUri == null) {
+                request.copy(savedUri = savedUri(request.fileId))
+            } else request
+            if (withSaved.kind == SaveKind.VIDEO) {
+                context.startActivity(VideoPlayerActivity.intent(context, withSaved))
+            } else {
+                context.startActivity(ImageViewerActivity.intent(context, withSaved))
             }
+            true
+        },
+        onOpenSaved = { messageId, fileId, mimeType ->
+            val saved = downloadManager?.savedUri(chatId, messageId, fileId)
+            if (saved == null) false else openSavedMedia(context, saved, mimeType)
         },
         onDownload = { messageId, fileId, displayName, mimeType, kind ->
             downloadManager?.enqueue(chatId, messageId, fileId, displayName, mimeType, kind)
         },
+        onPreview = { fileId -> downloadManager?.ensurePreview(fileId) },
         onRetry = { fileId -> downloadManager?.retry(fileId) },
         onCancel = { fileId -> downloadManager?.cancel(fileId) },
+        fileUri = { fileId ->
+            savedUri(fileId)
+                ?: downloadStates[fileId]?.localPath
+                ?: previewPaths[fileId]
+        },
         modifier = modifier,
     )
-    playingUri?.let { uri ->
-        VideoPlayerDialog(uriString = uri, onDismiss = { playingUri = null })
-    }
-    viewingUri?.let { uri ->
-        ImageViewerDialog(uriString = uri, onDismiss = { viewingUri = null })
-    }
 }
 
 @Composable
@@ -202,54 +215,120 @@ internal fun MediaMessageContent(
     thumbnailLoader: ThumbnailLoader? = null,
     downloadStates: Map<Int, DownloadState> = emptyMap(),
     canDownload: Boolean = false,
+    chatId: Long = 0L,
+    savedUri: (fileId: Int) -> String? = { null },
+    onOpenMedia: (MediaRequest) -> Boolean = { false },
+    onOpenSaved: (messageId: Long, fileId: Int, mimeType: String) -> Boolean = { _, _, _ -> false },
     onDownload: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit = { _, _, _, _, _ -> },
     onRetry: (fileId: Int) -> Unit = {},
     onCancel: (fileId: Int) -> Unit = {},
-    onOpen: (messageId: Long, fileId: Int, mimeType: String) -> Boolean = { _, _, _ -> false },
+    onPreview: (fileId: Int) -> Unit = {},
+    fileUri: (fileId: Int) -> String? = { null },
     modifier: Modifier = Modifier,
 ) {
     val target = remember(message.id, message.media) {
         downloadTarget(message.media, Instant.now())
     }
     val targetState = target?.let { downloadStates[it.fileId] }
-    // A file the user asked to open before it was downloaded. It opens once
-    // the whole file is saved: a partial file cannot be played or decoded.
-    var pendingOpen by remember(message.id) { mutableStateOf<PendingOpen?>(null) }
-    LaunchedEffect(pendingOpen, downloadStates) {
-        val pending = pendingOpen ?: return@LaunchedEffect
-        when (downloadStates[pending.fileId]?.status) {
-            DownloadStatus.FAILED, DownloadStatus.CANCELLED -> pendingOpen = null
-            DownloadStatus.DONE -> {
-                onOpen(pending.messageId, pending.fileId, pending.mimeType)
-                pendingOpen = null
-            }
-            else -> Unit
-        }
-    }
-    val downloadAndOpen: (Long, Int, String, String, SaveKind) -> Unit =
-        { messageId, fileId, displayName, mimeType, kind ->
-            onDownload(messageId, fileId, displayName, mimeType, kind)
-            pendingOpen = PendingOpen(messageId, fileId, mimeType)
-        }
-    val openClick: (() -> Unit)? = if (canDownload && target != null) {
-        {
-            val opened = onOpen(message.id, target.fileId, target.mimeType)
-            if (!opened) {
-                when (downloadStates[target.fileId]?.status) {
-                    DownloadStatus.FAILED -> onRetry(target.fileId)
-                    DownloadStatus.DONE -> Unit
-                    null, DownloadStatus.CANCELLED ->
-                        downloadAndOpen(message.id, target.fileId, target.name, target.mimeType, target.kind)
-                    else -> pendingOpen = PendingOpen(message.id, target.fileId, target.mimeType)
-                }
-            }
-        }
-    } else null
     val timeLabel = remember(message.dateSec) {
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.dateSec * 1000))
     }
     val contentAlignment = if (message.isOutgoing) Alignment.TopEnd else Alignment.TopStart
     val colors = MaterialTheme.colorScheme
+    val footerDownloadClick: (() -> Unit)? = if (canDownload && target != null) {
+        {
+            when (targetState?.status) {
+                DownloadStatus.FAILED -> onRetry(target.fileId)
+                DownloadStatus.DONE -> onOpenSaved(message.id, target.fileId, target.mimeType)
+                else -> onDownload(
+                    message.id,
+                    target.fileId,
+                    target.name,
+                    target.mimeType,
+                    target.kind,
+                )
+            }
+        }
+    } else null
+    fun viewerRequest(
+        fileId: Int,
+        thumbFileId: Int?,
+        previewFileIds: List<Int>,
+        mimeType: String,
+        fileName: String?,
+        displayName: String,
+        sizeBytes: Long,
+        kind: SaveKind,
+        width: Int,
+        height: Int,
+        loop: Boolean = false,
+    ) = MediaRequest(
+        fileId = fileId,
+        thumbFileId = thumbFileId,
+        previewFileIds = previewFileIds,
+        mimeType = mimeType,
+        fileName = fileName,
+        displayName = displayName,
+        sizeBytes = sizeBytes,
+        kind = kind,
+        chatId = chatId,
+        messageId = message.id,
+        savedUri = savedUri(fileId),
+        loop = loop,
+        width = width,
+        height = height,
+        cacheKey = if (chatId != 0L && message.id != 0L) "msg-$chatId-${message.id}" else "file-$fileId",
+    )
+    val openClick: (() -> Unit)? = if (canDownload && target != null) {
+        {
+            when (val media = message.media) {
+                is MediaUi.Photo -> onOpenMedia(
+                    viewerRequest(
+                        fileId = media.fullFileId,
+                        thumbFileId = media.thumbFileId,
+                        previewFileIds = media.previewFileIds,
+                        mimeType = target.mimeType,
+                        fileName = target.name,
+                        displayName = target.name,
+                        sizeBytes = 0L,
+                        kind = SaveKind.IMAGE,
+                        width = media.width,
+                        height = media.height,
+                    ),
+                )
+                is MediaUi.Gif -> onOpenMedia(
+                    viewerRequest(
+                        fileId = media.fileId,
+                        thumbFileId = media.thumbFileId,
+                        previewFileIds = emptyList(),
+                        mimeType = media.mimeType,
+                        fileName = media.fileName,
+                        displayName = target.name,
+                        sizeBytes = media.sizeBytes,
+                        kind = SaveKind.IMAGE,
+                        width = media.width,
+                        height = media.height,
+                    ),
+                )
+                is MediaUi.Video -> onOpenMedia(
+                    viewerRequest(
+                        fileId = media.fileId,
+                        thumbFileId = media.thumbFileId,
+                        previewFileIds = emptyList(),
+                        mimeType = media.mimeType ?: target.mimeType,
+                        fileName = media.fileName,
+                        displayName = target.name,
+                        sizeBytes = media.sizeBytes,
+                        kind = SaveKind.VIDEO,
+                        width = media.width,
+                        height = media.height,
+                        loop = media.isAnimation,
+                    ),
+                )
+                else -> Unit
+            }
+        }
+    } else null
     val bubbleColor = if (message.isOutgoing) colors.tertiaryContainer else colors.surfaceVariant
     val contentColor = if (message.isOutgoing) colors.onTertiaryContainer else colors.onSurface
     val secondaryColor = contentColor.copy(alpha = 0.62f)
@@ -279,39 +358,63 @@ internal fun MediaMessageContent(
                 null -> Unit
                 is MediaUi.Photo -> ThumbnailTile(
                     fileId = media.thumbFileId,
-                    loader = thumbnailLoader,
+                    cacheKey = "msg-$chatId-${message.id}-photo-thumb",
                     icon = MovraIcon.Image,
                     label = "Photo",
                     onClick = openClick,
                     fitToMedia = true,
                     mediaRatio = aspectRatioOf(media.width, media.height),
                 )
-                is MediaUi.Gif -> ThumbnailTile(
-                    fileId = media.thumbFileId,
-                    loader = thumbnailLoader,
-                    icon = MovraIcon.Image,
-                    label = "GIF",
-                    onClick = openClick,
-                    fitToMedia = true,
-                    mediaRatio = aspectRatioOf(media.width, media.height),
-                )
+                is MediaUi.Gif -> {
+                    val uri = fileUri(media.fileId)
+                    LaunchedEffect(media.fileId, uri) {
+                        if (uri == null) onPreview(media.fileId)
+                    }
+                    if (uri != null) {
+                        AnimatedGifTile(
+                            uriString = uri,
+                            mediaRatio = aspectRatioOf(media.width, media.height),
+                            onClick = openClick,
+                        )
+                    } else {
+                        ThumbnailTile(
+                            fileId = media.thumbFileId,
+                            cacheKey = "msg-$chatId-${message.id}-gif-thumb",
+                            icon = MovraIcon.Image,
+                            label = "GIF",
+                            onClick = openClick,
+                            fitToMedia = true,
+                            mediaRatio = aspectRatioOf(media.width, media.height),
+                        )
+                    }
+                }
                 is MediaUi.Video -> {
-                    val badge = MediaMapper.formatDuration(media.durationSec)
                     val modifier = if (media.isRound) Modifier.size(200.dp) else Modifier
-                    ThumbnailTile(
-                        fileId = media.thumbFileId,
-                        loader = thumbnailLoader,
-                        icon = MovraIcon.Video,
-                        label = if (media.isRound) "Video note" else "Video",
-                        badge = badge,
-                        round = media.isRound,
-                        fitToMedia = !media.isRound,
-                        mediaRatio = aspectRatioOf(media.width, media.height),
-                        showPlay = true,
-                        loading = pendingOpen?.fileId == media.fileId,
-                        onClick = openClick,
-                        modifier = modifier,
-                    )
+                    if (media.isAnimation) {
+                        InlineAnimationTile(
+                            uriString = fileUri(media.fileId),
+                            fileId = media.fileId,
+                            sizeBytes = media.sizeBytes,
+                            mimeType = media.mimeType ?: "video/mp4",
+                            cacheKey = "msg-$chatId-${message.id}-animation",
+                            mediaRatio = aspectRatioOf(media.width, media.height),
+                            onClick = openClick,
+                        )
+                    } else {
+                        ThumbnailTile(
+                            fileId = media.thumbFileId,
+                            cacheKey = "msg-$chatId-${message.id}-video-thumb",
+                            icon = MovraIcon.Video,
+                            label = if (media.isRound) "Video note" else "Video",
+                            badge = MediaMapper.formatDuration(media.durationSec),
+                            round = media.isRound,
+                            fitToMedia = !media.isRound,
+                            mediaRatio = aspectRatioOf(media.width, media.height),
+                            showPlay = true,
+                            onClick = openClick,
+                            modifier = modifier,
+                        )
+                    }
                 }
                 is MediaUi.Voice -> MediaRow(
                     icon = MovraIcon.Mic,
@@ -329,23 +432,50 @@ internal fun MediaMessageContent(
                 is MediaUi.Document -> MediaRow(
                     icon = MovraIcon.File,
                     title = media.fileName,
-                    meta = MediaMapper.formatBytes(media.sizeBytes),
+                    meta = listOfNotNull(
+                        MediaMapper.formatBytes(media.sizeBytes),
+                        media.mimeType,
+                    ).joinToString(" · "),
+                    previewFileId = media.thumbFileId,
+                    previewKey = "msg-$chatId-${message.id}-doc-preview",
                 )
                 is MediaUi.Album -> AlbumGrid(
                     items = media.items,
-                    loader = thumbnailLoader,
+                    chatId = chatId,
                     canDownload = canDownload,
-                    downloadStates = downloadStates,
-                    openingFileId = pendingOpen?.fileId,
-                    onDownload = onDownload,
-                    onDownloadAndOpen = downloadAndOpen,
-                    onRetry = onRetry,
-                    onCancel = onCancel,
-                    onOpen = onOpen,
+                    onOpenItem = { item ->
+                        onOpenMedia(
+                            MediaRequest(
+                                fileId = item.fileId,
+                                thumbFileId = item.thumbFileId,
+                                previewFileIds = emptyList(),
+                                mimeType = item.mimeType,
+                                fileName = item.fileName,
+                                displayName = FileNames.sanitize(
+                                    item.fileName,
+                                    item.mimeType,
+                                    Instant.now(),
+                                ),
+                                sizeBytes = item.sizeBytes,
+                                kind = item.kind,
+                                chatId = chatId,
+                                messageId = item.messageId,
+                                savedUri = savedUri(item.fileId),
+                                width = item.width,
+                                height = item.height,
+                                cacheKey = if (chatId != 0L && item.messageId != 0L) {
+                                    "msg-$chatId-${item.messageId}"
+                                } else {
+                                    "file-${item.fileId}"
+                                },
+                            ),
+                        )
+                    },
                 )
                 is MediaUi.Sticker -> StickerContent(
                     sticker = media,
                     loader = thumbnailLoader,
+                    cacheKey = "msg-$chatId-${message.id}-sticker",
                 )
                 is MediaUi.Unsupported -> Text(
                     text = "Unsupported message",
@@ -366,47 +496,18 @@ internal fun MediaMessageContent(
 
             when {
                 canDownload && target != null -> {
+                    val hasViewer = message.media is MediaUi.Photo ||
+                        message.media is MediaUi.Gif ||
+                        message.media is MediaUi.Video
                     Spacer(modifier = Modifier.size(10.dp))
                     DownloadFooter(
                         timeLabel = timeLabel,
                         timeColor = secondaryColor,
                         error = targetState?.takeIf { it.status == DownloadStatus.FAILED }?.error,
-                        state = targetState,
-                        onClick = {
-                            when (targetState?.status) {
-                                DownloadStatus.FAILED -> onRetry(target.fileId)
-                                DownloadStatus.DONE -> onOpen(message.id, target.fileId, target.mimeType)
-                                null -> {
-                                    if (!onOpen(message.id, target.fileId, target.mimeType)) {
-                                        if (target.mimeType.startsWith("image/")) {
-                                            downloadAndOpen(
-                                                message.id,
-                                                target.fileId,
-                                                target.name,
-                                                target.mimeType,
-                                                target.kind,
-                                            )
-                                        } else {
-                                            onDownload(
-                                                message.id,
-                                                target.fileId,
-                                                target.name,
-                                                target.mimeType,
-                                                target.kind,
-                                            )
-                                        }
-                                    }
-                                }
-                                else -> onDownload(
-                                    message.id,
-                                    target.fileId,
-                                    target.name,
-                                    target.mimeType,
-                                    target.kind,
-                                )
-                            }
-                        },
-                        onCancel = { onCancel(target.fileId) },
+                        state = if (hasViewer) null else targetState,
+                        showButton = !hasViewer,
+                        onClick = footerDownloadClick ?: {},
+                        onCancel = { target?.let { onCancel(it.fileId) } },
                     )
                 }
                 message.media is MediaUi.Album -> {
@@ -444,6 +545,8 @@ private fun MediaRow(
     icon: MovraIcon,
     title: String,
     meta: String,
+    previewFileId: Int? = null,
+    previewKey: String = "",
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -457,19 +560,30 @@ private fun MediaRow(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surface),
-                contentAlignment = Alignment.Center,
-            ) {
-                MovraIcon(
+            if (previewFileId != null) {
+                ThumbnailTile(
+                    fileId = previewFileId,
+                    cacheKey = previewKey,
+                    cacheBucket = CacheBucket.DOCUMENT,
                     icon = icon,
-                    contentDescription = null,
-                    size = 20.dp,
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    label = "",
+                    modifier = Modifier.size(40.dp),
                 )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MovraIcon(
+                        icon = icon,
+                        contentDescription = null,
+                        size = 20.dp,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -497,29 +611,17 @@ private fun MediaRow(
 @Composable
 private fun AlbumGrid(
     items: List<AlbumItem>,
-    loader: ThumbnailLoader?,
+    chatId: Long,
     canDownload: Boolean,
-    downloadStates: Map<Int, DownloadState>,
-    openingFileId: Int?,
-    onDownload: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit,
-    onDownloadAndOpen: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit,
-    onRetry: (fileId: Int) -> Unit,
-    onCancel: (fileId: Int) -> Unit,
-    onOpen: (messageId: Long, fileId: Int, mimeType: String) -> Boolean,
+    onOpenItem: (AlbumItem) -> Unit,
 ) {
     val maxHeight = mediaMaxHeight()
     val cell: @Composable (AlbumItem, Modifier) -> Unit = { item, cellModifier ->
         AlbumCell(
             item = item,
-            loader = loader,
+            chatId = chatId,
             canDownload = canDownload,
-            itemState = downloadStates[item.fileId],
-            openingFileId = openingFileId,
-            onDownload = onDownload,
-            onDownloadAndOpen = onDownloadAndOpen,
-            onRetry = onRetry,
-            onCancel = onCancel,
-            onOpen = onOpen,
+            onOpenItem = onOpenItem,
             modifier = cellModifier,
         )
     }
@@ -549,76 +651,25 @@ private fun AlbumGrid(
 @Composable
 private fun AlbumCell(
     item: AlbumItem,
-    loader: ThumbnailLoader?,
+    chatId: Long,
     canDownload: Boolean,
-    itemState: DownloadState?,
-    openingFileId: Int?,
-    onDownload: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit,
-    onDownloadAndOpen: (messageId: Long, fileId: Int, displayName: String, mimeType: String, kind: SaveKind) -> Unit,
-    onRetry: (fileId: Int) -> Unit,
-    onCancel: (fileId: Int) -> Unit,
-    onOpen: (messageId: Long, fileId: Int, mimeType: String) -> Boolean,
+    onOpenItem: (AlbumItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.clip(MaterialTheme.shapes.medium)) {
         ThumbnailTile(
             fileId = item.thumbFileId,
-            loader = loader,
+            cacheKey = if (chatId != 0L && item.messageId != 0L) {
+                "msg-$chatId-${item.messageId}-${item.kind}-thumb"
+            } else {
+                "file-${item.fileId}-thumb"
+            },
             icon = if (item.kind == SaveKind.VIDEO) MovraIcon.Video else MovraIcon.Image,
             label = if (item.kind == SaveKind.VIDEO) "Video" else "Photo",
             showPlay = item.kind == SaveKind.VIDEO,
-            loading = openingFileId == item.fileId,
-            onClick = if (canDownload) {
-                {
-                    when (itemState?.status) {
-                        DownloadStatus.DONE ->
-                            onOpen(item.messageId, item.fileId, item.mimeType)
-                        DownloadStatus.FAILED -> onRetry(item.fileId)
-                        null -> if (item.kind == SaveKind.VIDEO) {
-                            onDownloadAndOpen(
-                                item.messageId,
-                                item.fileId,
-                                FileNames.sanitize(null, item.mimeType, Instant.now()),
-                                item.mimeType,
-                                item.kind,
-                            )
-                        } else {
-                            onDownload(
-                                item.messageId,
-                                item.fileId,
-                                FileNames.sanitize(null, item.mimeType, Instant.now()),
-                                item.mimeType,
-                                item.kind,
-                            )
-                        }
-                        else -> Unit
-                    }
-                }
-            } else null,
+            onClick = if (canDownload) { { onOpenItem(item) } } else null,
             modifier = Modifier.fillMaxSize(),
         )
-        if (canDownload) {
-            MovraDownloadButton(
-                state = itemState,
-                onClick = {
-                    if (itemState?.status == DownloadStatus.FAILED) {
-                        onRetry(item.fileId)
-                    } else {
-                        onDownload(
-                            item.messageId,
-                            item.fileId,
-                            FileNames.sanitize(null, item.mimeType, Instant.now()),
-                            item.mimeType,
-                            item.kind,
-                        )
-                    }
-                },
-                onCancel = { onCancel(item.fileId) },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(8.dp),
-            )
-        }
     }
 }
 
@@ -631,6 +682,7 @@ private fun DownloadFooter(
     timeColor: Color,
     error: String?,
     state: DownloadState?,
+    showButton: Boolean,
     onClick: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -655,12 +707,14 @@ private fun DownloadFooter(
             style = MaterialTheme.typography.labelSmall,
             color = timeColor,
         )
-        Spacer(modifier = Modifier.width(10.dp))
-        MovraDownloadButton(
-            state = state,
-            onClick = onClick,
-            onCancel = onCancel,
-        )
+        if (showButton) {
+            Spacer(modifier = Modifier.width(10.dp))
+            MovraDownloadButton(
+                state = state,
+                onClick = onClick,
+                onCancel = onCancel,
+            )
+        }
     }
 }
 
@@ -680,9 +734,10 @@ private fun TimeRow(timeLabel: String, timeColor: Color) {
 @Composable
 private fun ThumbnailTile(
     fileId: Int?,
-    loader: ThumbnailLoader?,
+    cacheKey: String,
     icon: MovraIcon,
     label: String,
+    cacheBucket: CacheBucket = CacheBucket.IMAGE,
     modifier: Modifier = Modifier,
     badge: String? = null,
     round: Boolean = false,
@@ -693,22 +748,32 @@ private fun ThumbnailTile(
     onClick: (() -> Unit)? = null,
 ) {
     val shape = if (round) CircleShape else MaterialTheme.shapes.medium
-    val thumbnailFlow = remember(loader, fileId) { if (fileId != null) loader?.observe(fileId) else null }
-    val state: ThumbnailState? by (
-        thumbnailFlow?.collectAsState()
-            ?: remember { mutableStateOf<ThumbnailState?>(null) }
-    )
-    val ready = state as? ThumbnailState.Ready
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, ready?.path) {
-        value = ready?.let { withContext(Dispatchers.IO) { decodeSampled(it.path) } }
+    val context = LocalContext.current
+    val model = remember(fileId, cacheKey, cacheBucket) {
+        if (fileId != null && fileId > 0) {
+            TdImage(
+                fileId = fileId,
+                cacheKey = cacheKey.ifBlank { "td-image-$fileId" },
+                bucket = cacheBucket,
+            )
+        } else null
     }
+    val painter = rememberAsyncImagePainter(
+        model = model,
+        imageLoader = context.imageLoader,
+    )
+    val success = painter.state is AsyncImagePainter.State.Success
     val colors = MaterialTheme.colorScheme
+    val intrinsic = painter.intrinsicSize
+    val painterRatio = if (intrinsic.isSpecified && intrinsic.width > 0f && intrinsic.height > 0f &&
+        intrinsic.width.isFinite() && intrinsic.height.isFinite()
+    ) {
+        intrinsic.width / intrinsic.height
+    } else null
     // Size the tile to the media itself: known metadata first, then the
     // decoded thumbnail, so nothing has to be cropped to fit a fixed frame.
     val sizeModifier = if (fitToMedia) {
-        val ratio = mediaRatio
-            ?: bitmap?.let { aspectRatioOf(it.width, it.height) }
-            ?: DEFAULT_MEDIA_RATIO
+        val ratio = mediaRatio ?: painterRatio ?: DEFAULT_MEDIA_RATIO
         Modifier.fitMedia(ratio, mediaMaxHeight())
     } else {
         Modifier
@@ -734,14 +799,15 @@ private fun ThumbnailTile(
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (bitmap != null) {
+        if (model != null) {
             Image(
-                bitmap = bitmap!!,
+                painter = painter,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )
-        } else {
+        }
+        if (!success) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -757,6 +823,21 @@ private fun ThumbnailTile(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onSurfaceVariant,
+                )
+            }
+        }
+        if (loading && !showPlay) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(colors.scrim.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                MovraSpinner(
+                    color = Color.White,
+                    size = 20.dp,
+                    strokeWidth = 2.dp,
                 )
             }
         }
@@ -804,30 +885,164 @@ private fun ThumbnailTile(
     }
 }
 
+/** Inline looping playback for a downloaded GIF animation (muted, no chrome). */
+@OptIn(UnstableApi::class)
+@Composable
+private fun InlineAnimationTile(
+    uriString: String?,
+    fileId: Int,
+    sizeBytes: Long,
+    mimeType: String,
+    cacheKey: String,
+    mediaRatio: Float?,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val streaming = uriString.isNullOrBlank()
+    com.movra.android.ui.rememberVideoCacheLease(cacheKey, streaming)
+    val player = remember(uriString, fileId, cacheKey) {
+        ExoPlayer.Builder(context).build().apply {
+            volume = 0f
+            repeatMode = Player.REPEAT_MODE_ONE
+            if (!uriString.isNullOrBlank()) {
+                val uri = if (uriString.startsWith("/")) Uri.fromFile(File(uriString)) else Uri.parse(uriString)
+                setMediaItem(MediaItem.fromUri(uri))
+            } else {
+                val client = com.movra.android.domain.MediaRuntime.client
+                val cache = com.movra.android.domain.MediaRuntime.cache
+                if (client != null && cache != null && fileId != 0) {
+                    val factory = cache.videoDataSourceFactory(
+                        client = client,
+                        fileId = fileId,
+                        fallbackSizeBytes = sizeBytes,
+                        cacheKey = cacheKey,
+                    )
+                    val source = ProgressiveMediaSource.Factory(factory)
+                        .createMediaSource(
+                            MediaItem.Builder()
+                                .setUri("td://file/$fileId")
+                                .setMimeType(mimeType.takeIf { it.isNotBlank() })
+                                .build(),
+                        )
+                    setMediaSource(source)
+                }
+            }
+            prepare()
+            playWhenReady = true
+        }
+    }
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    val clickModifier = if (onClick != null) {
+        Modifier.clickable(role = Role.Button, onClickLabel = "Open", onClick = onClick)
+    } else {
+        Modifier
+    }
+    Box(
+        modifier = modifier
+            .fitMedia(mediaRatio ?: DEFAULT_MEDIA_RATIO, mediaMaxHeight())
+            .clip(MaterialTheme.shapes.medium)
+            .background(Color.Black)
+            .then(clickModifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                TextureView(ctx).apply {
+                    isOpaque = true
+                    player.setVideoTextureView(this)
+                }
+            },
+            onRelease = { view ->
+                runCatching { player.clearVideoTextureView(view) }
+            },
+        )
+    }
+}
+
+/** Inline animated playback for a downloaded image/gif file. */
+@Composable
+private fun AnimatedGifTile(
+    uriString: String,
+    mediaRatio: Float?,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var drawable by remember(uriString) { mutableStateOf<Drawable?>(null) }
+    LaunchedEffect(uriString) {
+        val decoded = withContext(Dispatchers.IO) {
+            try {
+                val source = if (uriString.startsWith("/")) {
+                    ImageDecoder.createSource(File(uriString))
+                } else {
+                    ImageDecoder.createSource(context.contentResolver, Uri.parse(uriString))
+                }
+                ImageDecoder.decodeDrawable(source)
+            } catch (e: Exception) {
+                null
+            }
+        }
+        (decoded as? AnimatedImageDrawable)?.start()
+        drawable = decoded
+    }
+    val colors = MaterialTheme.colorScheme
+    val clickModifier = if (onClick != null) {
+        Modifier.clickable(role = Role.Button, onClickLabel = "Open", onClick = onClick)
+    } else {
+        Modifier
+    }
+    Box(
+        modifier = modifier
+            .fitMedia(mediaRatio ?: DEFAULT_MEDIA_RATIO, mediaMaxHeight())
+            .clip(MaterialTheme.shapes.medium)
+            .background(colors.surfaceVariant)
+            .then(clickModifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        val current = drawable
+        if (current != null) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    ImageView(ctx).apply {
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        setImageDrawable(current)
+                    }
+                },
+                update = { view ->
+                    if (view.drawable !== current) view.setImageDrawable(current)
+                },
+                onRelease = { view ->
+                    view.setImageDrawable(null)
+                    (current as? AnimatedImageDrawable)?.stop()
+                },
+            )
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                MovraIcon(
+                    icon = MovraIcon.Image,
+                    contentDescription = null,
+                    size = 28.dp,
+                    tint = colors.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(
+                    text = "GIF",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 private const val DEFAULT_MEDIA_RATIO = 4f / 3f
 
-// Decoded thumbnails, so bubbles scrolling back into view don't decode again.
-private val thumbnailCache = object : LruCache<String, ImageBitmap>(THUMBNAIL_CACHE_BYTES) {
-    override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
-}
 
-private const val THUMBNAIL_CACHE_BYTES = 24 * 1024 * 1024
-
-private fun decodeSampled(path: String, maxDim: Int = 560): ImageBitmap? {
-    val key = "$path#${File(path).length()}"
-    thumbnailCache.get(key)?.let { return it }
-    return decodeSampledUncached(path, maxDim)?.also { thumbnailCache.put(key, it) }
-}
-
-private fun decodeSampledUncached(path: String, maxDim: Int): ImageBitmap? {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(path, bounds)
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDim) {
-        sample *= 2
-    }
-    val options = BitmapFactory.Options().apply { inSampleSize = sample }
-    val bitmap = BitmapFactory.decodeFile(path, options) ?: return null
-    return bitmap.asImageBitmap()
-}

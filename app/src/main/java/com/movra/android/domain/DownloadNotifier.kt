@@ -19,15 +19,33 @@ class DownloadNotifier(private val context: Context) {
     }
 
     fun notifyCompleted(record: DownloadRecord) {
+        notify(
+            id = record.fileId,
+            title = record.name,
+            text = "Saved to Gallery/Downloads",
+            icon = android.R.drawable.stat_sys_download_done,
+        )
+    }
+
+    fun notifyFailed(fileId: Int, name: String, error: String) {
+        notify(
+            id = fileId,
+            title = name.ifBlank { "Download failed" },
+            text = error.ifBlank { "Download failed" },
+            icon = android.R.drawable.stat_notify_error,
+        )
+    }
+
+    private fun notify(id: Int, title: String, text: String, icon: Int) {
         ensureChannel()
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle(record.name)
-            .setContentText("Saved to Gallery/Downloads")
+            .setSmallIcon(icon)
+            .setContentTitle(title)
+            .setContentText(text)
             .setAutoCancel(true)
             .build()
         try {
-            NotificationManagerCompat.from(context).notify(record.fileId, notification)
+            NotificationManagerCompat.from(context).notify(id, notification)
         } catch (e: SecurityException) {
             // POST_NOTIFICATIONS not granted (API 33+): silently skip.
         }

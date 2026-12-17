@@ -67,7 +67,9 @@ internal fun groupAlbumMessages(messages: List<TdApi.Message>): List<ChatMessage
                     is MediaUi.Video -> AlbumItem(
                         message.id, media.fileId, media.thumbFileId,
                         media.mimeType ?: "video/mp4", SaveKind.VIDEO,
-                        media.width, media.height
+                        media.width, media.height,
+                        fileName = media.fileName,
+                        sizeBytes = media.sizeBytes
                     )
                     else -> null
                 }

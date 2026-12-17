@@ -9,7 +9,9 @@ sealed interface MediaUi {
         val fullFileId: Int,
         val thumbFileId: Int,
         val width: Int = 0,
-        val height: Int = 0
+        val height: Int = 0,
+        /** Lower-resolution sizes ordered smallest to largest (excludes full). */
+        val previewFileIds: List<Int> = emptyList()
     ) : MediaUi
     data class Video(
         val fileId: Int,
@@ -19,7 +21,9 @@ sealed interface MediaUi {
         val mimeType: String? = null,
         val fileName: String? = null,
         val width: Int = 0,
-        val height: Int = 0
+        val height: Int = 0,
+        val isAnimation: Boolean = false,
+        val sizeBytes: Long = 0L
     ) : MediaUi
 
     data class Voice(val fileId: Int, val durationSec: Int, val mimeType: String? = null) : MediaUi
@@ -35,7 +39,8 @@ sealed interface MediaUi {
         val fileId: Int,
         val fileName: String,
         val sizeBytes: Long,
-        val mimeType: String? = null
+        val mimeType: String? = null,
+        val thumbFileId: Int? = null
     ) : MediaUi
     data class Gif(
         val fileId: Int,
@@ -66,7 +71,9 @@ data class AlbumItem(
     val mimeType: String,
     val kind: SaveKind,
     val width: Int = 0,
-    val height: Int = 0
+    val height: Int = 0,
+    val fileName: String? = null,
+    val sizeBytes: Long = 0L
 )
 
 /** Encoding of a sticker file: static/animated WebP, Lottie TGS or WebM video. */
@@ -84,14 +91,18 @@ object MediaMapper {
                 fullFileId = full.photo.id,
                 thumbFileId = thumb.photo.id,
                 width = full.width,
-                height = full.height
+                height = full.height,
+                previewFileIds = sizes
+                    .filter { it.photo.id != full.photo.id }
+                    .sortedBy { it.width }
+                    .map { it.photo.id }
             )
         }
         is TdApi.MessageVideo -> content.video?.let {
             MediaUi.Video(
                 it.video.id, it.thumbnail?.file?.id, it.duration, isRound = false,
                 mimeType = it.mimeType, fileName = it.fileName,
-                width = it.width, height = it.height
+                width = it.width, height = it.height, sizeBytes = it.video.size
             )
         }
         is TdApi.MessageAnimation -> content.animation?.let {
@@ -110,14 +121,15 @@ object MediaMapper {
                 MediaUi.Video(
                     it.animation.id, it.thumbnail?.file?.id, it.duration, isRound = false,
                     mimeType = mime, fileName = it.fileName,
-                    width = it.width, height = it.height
+                    width = it.width, height = it.height, isAnimation = true,
+                    sizeBytes = it.animation.size
                 )
             }
         }
         is TdApi.MessageVideoNote -> content.videoNote?.let {
             MediaUi.Video(
                 it.video.id, it.thumbnail?.file?.id, it.duration, isRound = true,
-                width = it.length, height = it.length
+                width = it.length, height = it.length, sizeBytes = it.video.size
             )
         }
         is TdApi.MessageVoiceNote -> content.voiceNote?.let {
@@ -152,7 +164,8 @@ object MediaMapper {
                     fileId = it.document.id,
                     fileName = name,
                     sizeBytes = it.document.size,
-                    mimeType = it.mimeType
+                    mimeType = it.mimeType,
+                    thumbFileId = it.thumbnail?.file?.id
                 )
             }
         }
