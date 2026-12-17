@@ -22,8 +22,8 @@ android {
         applicationId = "com.movra.android"
         minSdk = 29
         targetSdk = 35
-        versionCode = 14
-        versionName = "2.2.12"
+        versionCode = 15
+        versionName = "2.2.13"
 
         buildConfigField("int", "API_ID", apiIdValue)
         buildConfigField("String", "API_HASH", "\"$apiHashValue\"")
@@ -76,6 +76,7 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.animation:animation")
     implementation("androidx.compose.material3:material3")
     // Renders Telegram's animated TGS (gzipped Lottie) stickers
     implementation("com.airbnb.android:lottie-compose:6.6.2")
@@ -87,6 +88,11 @@ dependencies {
     // phone's shared MediaPlayerService, which can wedge after MediaPlayer
     // release and make videos freeze or play silently in other apps too.
     implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-datasource:1.5.1")
+    // Image memory + disk caching, preview reuse and safe eviction.
+    implementation("io.coil-kt:coil-compose:2.7.0")
+    // Scheduled temporary-cache maintenance.
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
