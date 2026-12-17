@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,7 @@ import com.movra.android.domain.MediaUi
 import com.movra.android.domain.SaveKind
 import com.movra.android.domain.ThumbnailLoader
 import com.movra.android.domain.ThumbnailState
+import com.movra.android.ui.ImageViewerDialog
 import com.movra.android.ui.VideoPlayerDialog
 import com.movra.android.ui.openSavedMedia
 import kotlinx.coroutines.Dispatchers
@@ -117,6 +119,15 @@ private fun downloadTarget(media: MediaUi?, now: Instant): DownloadTarget? = whe
             SaveKind.DOCUMENT,
         )
     }
+    is MediaUi.Gif -> {
+        val mime = media.mimeType
+        DownloadTarget(
+            media.fileId,
+            FileNames.sanitize(media.fileName, mime, now),
+            mime,
+            SaveKind.IMAGE,
+        )
+    }
     else -> null
 }
 
@@ -135,6 +146,7 @@ fun MediaMessage(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var playingUri by remember(message.id) { mutableStateOf<String?>(null) }
+    var viewingUri by remember(message.id) { mutableStateOf<String?>(null) }
     var streamingFileId by remember(message.id) { mutableStateOf<Int?>(null) }
     MediaMessageContent(
         message = message,
@@ -143,14 +155,27 @@ fun MediaMessage(
         canDownload = downloadManager != null,
         streamingFileId = streamingFileId,
         onOpen = { messageId, fileId, mimeType ->
-            val uri = downloadManager?.savedUri(chatId, messageId, fileId)
+            val saved = downloadManager?.savedUri(chatId, messageId, fileId)
+            val local = downloadStates[fileId]?.localPath
             when {
-                uri == null -> false
                 mimeType.startsWith("video/") -> {
-                    playingUri = uri
-                    true
+                    val playable = saved ?: local
+                    if (playable == null) false
+                    else {
+                        playingUri = playable
+                        true
+                    }
                 }
-                else -> openSavedMedia(context, uri, mimeType)
+                mimeType.startsWith("image/") -> {
+                    val viewable = saved ?: local
+                    if (viewable == null) false
+                    else {
+                        viewingUri = viewable
+                        true
+                    }
+                }
+                saved == null -> false
+                else -> openSavedMedia(context, saved, mimeType)
             }
         },
         onPlayStream = { messageId, fileId, displayName, mimeType, kind ->
@@ -183,6 +208,9 @@ fun MediaMessage(
     playingUri?.let { uri ->
         VideoPlayerDialog(uriString = uri, onDismiss = { playingUri = null })
     }
+    viewingUri?.let { uri ->
+        ImageViewerDialog(uriString = uri, onDismiss = { viewingUri = null })
+    }
 }
 
 @Composable
@@ -203,6 +231,41 @@ internal fun MediaMessageContent(
         downloadTarget(message.media, Instant.now())
     }
     val targetState = target?.let { downloadStates[it.fileId] }
+    var pendingOpenFileId by remember(message.id) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(pendingOpenFileId, downloadStates) {
+        val fileId = pendingOpenFileId ?: return@LaunchedEffect
+        val pendingTarget = target?.takeIf { it.fileId == fileId }
+        if (pendingTarget == null) {
+            pendingOpenFileId = null
+            return@LaunchedEffect
+        }
+        val state = downloadStates[fileId]
+        if (state == null) return@LaunchedEffect
+        when (state.status) {
+            DownloadStatus.FAILED, DownloadStatus.CANCELLED -> pendingOpenFileId = null
+            DownloadStatus.DONE -> {
+                onOpen(message.id, fileId, pendingTarget.mimeType)
+                pendingOpenFileId = null
+            }
+            else -> Unit
+        }
+    }
+    val openImageClick: (() -> Unit)? = if (canDownload && target != null) {
+        {
+            val opened = onOpen(message.id, target.fileId, target.mimeType)
+            if (!opened) {
+                when (downloadStates[target.fileId]?.status) {
+                    DownloadStatus.FAILED -> onRetry(target.fileId)
+                    DownloadStatus.DONE -> Unit
+                    null, DownloadStatus.CANCELLED -> {
+                        onDownload(message.id, target.fileId, target.name, target.mimeType, target.kind)
+                        pendingOpenFileId = target.fileId
+                    }
+                    else -> pendingOpenFileId = target.fileId
+                }
+            }
+        }
+    } else null
     val timeLabel = remember(message.dateSec) {
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.dateSec * 1000))
     }
@@ -240,9 +303,20 @@ internal fun MediaMessageContent(
                     loader = thumbnailLoader,
                     icon = MovraIcon.Image,
                     label = "Photo",
+                    onClick = openImageClick,
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(4f / 3f),
+                )
+                is MediaUi.Gif -> ThumbnailTile(
+                    fileId = media.thumbFileId,
+                    loader = thumbnailLoader,
+                    icon = MovraIcon.Image,
+                    label = "GIF",
+                    onClick = openImageClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f),
                 )
                 is MediaUi.Video -> {
                     val badge = MediaMapper.formatDuration(media.durationSec)
@@ -369,6 +443,9 @@ internal fun MediaMessageContent(
                                                 target.mimeType,
                                                 target.kind,
                                             )
+                                            if (target.mimeType.startsWith("image/")) {
+                                                pendingOpenFileId = target.fileId
+                                            }
                                         }
                                     }
                                 }

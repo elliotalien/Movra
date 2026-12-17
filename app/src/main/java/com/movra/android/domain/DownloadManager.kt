@@ -192,6 +192,7 @@ class DownloadManager(
                     is MediaUi.Voice -> fresh.fileId
                     is MediaUi.Audio -> fresh.fileId
                     is MediaUi.Document -> fresh.fileId
+                    is MediaUi.Gif -> fresh.fileId
                     else -> null
                 }
                 if (freshId != null && freshId != fileId) {

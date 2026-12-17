@@ -30,6 +30,13 @@ sealed interface MediaUi {
         val sizeBytes: Long,
         val mimeType: String? = null
     ) : MediaUi
+    data class Gif(
+        val fileId: Int,
+        val thumbFileId: Int?,
+        val fileName: String?,
+        val sizeBytes: Long,
+        val mimeType: String = "image/gif"
+    ) : MediaUi
     data class Album(val items: List<AlbumItem>) : MediaUi
     data object StickerPlaceholder : MediaUi
     data object Unsupported : MediaUi
@@ -61,10 +68,21 @@ object MediaMapper {
             )
         }
         is TdApi.MessageAnimation -> content.animation?.let {
-            MediaUi.Video(
-                it.animation.id, it.thumbnail?.file?.id, it.duration, isRound = false,
-                mimeType = it.mimeType, fileName = it.fileName
-            )
+            val mime = it.mimeType
+            if (mime.startsWith("image/", ignoreCase = true)) {
+                MediaUi.Gif(
+                    fileId = it.animation.id,
+                    thumbFileId = it.thumbnail?.file?.id,
+                    fileName = it.fileName,
+                    sizeBytes = it.animation.size,
+                    mimeType = mime
+                )
+            } else {
+                MediaUi.Video(
+                    it.animation.id, it.thumbnail?.file?.id, it.duration, isRound = false,
+                    mimeType = mime, fileName = it.fileName
+                )
+            }
         }
         is TdApi.MessageVideoNote -> content.videoNote?.let {
             MediaUi.Video(it.video.id, it.thumbnail?.file?.id, it.duration, isRound = true)
@@ -83,12 +101,25 @@ object MediaMapper {
             )
         }
         is TdApi.MessageDocument -> content.document?.let {
-            MediaUi.Document(
-                fileId = it.document.id,
-                fileName = it.fileName?.takeIf { n -> n.isNotBlank() } ?: "File",
-                sizeBytes = it.document.size,
-                mimeType = it.mimeType
-            )
+            val name = it.fileName?.takeIf { n -> n.isNotBlank() } ?: "File"
+            if (it.mimeType.equals("image/gif", ignoreCase = true) ||
+                name.endsWith(".gif", ignoreCase = true)
+            ) {
+                MediaUi.Gif(
+                    fileId = it.document.id,
+                    thumbFileId = it.thumbnail?.file?.id,
+                    fileName = name,
+                    sizeBytes = it.document.size,
+                    mimeType = "image/gif"
+                )
+            } else {
+                MediaUi.Document(
+                    fileId = it.document.id,
+                    fileName = name,
+                    sizeBytes = it.document.size,
+                    mimeType = it.mimeType
+                )
+            }
         }
         is TdApi.MessageSticker -> MediaUi.StickerPlaceholder
         is TdApi.MessageText -> null
