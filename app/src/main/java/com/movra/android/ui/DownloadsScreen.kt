@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +31,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +48,7 @@ import com.movra.android.domain.DownloadRecord
 import com.movra.android.domain.MediaMapper
 import com.movra.android.ui.components.MovraEmptyState
 import com.movra.android.ui.components.MovraIcon
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -57,6 +63,7 @@ fun DownloadsScreen(
     BackHandler { onBack() }
     val records by store.records.collectAsState()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     DownloadsContent(
         records = records,
@@ -70,6 +77,7 @@ fun DownloadsScreen(
             }
         },
         onOpenSettings = onOpenSettings,
+        onClearHistory = { scope.launch { store.clear() } },
         modifier = modifier,
     )
 }
@@ -80,8 +88,47 @@ internal fun DownloadsContent(
     onBack: () -> Unit,
     onOpenRecord: (DownloadRecord) -> Unit,
     onOpenSettings: () -> Unit = {},
+    onClearHistory: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    var showClearConfirm by remember { mutableStateOf(false) }
+
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = {
+                Text(
+                    text = "Clear download history?",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            },
+            text = {
+                Text(
+                    text = "This removes the list of saved files only. Files you already downloaded stay in Gallery and Downloads.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearConfirm = false
+                        onClearHistory()
+                    },
+                ) {
+                    Text(
+                        text = "Clear history",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirm = false }) {
+                    Text("Cancel")
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+        )
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -98,6 +145,7 @@ internal fun DownloadsContent(
                 count = records.size,
                 onBack = onBack,
                 onOpenSettings = onOpenSettings,
+                onClearHistory = { showClearConfirm = true },
             )
             HorizontalDivider(
                 thickness = Dp.Hairline,
@@ -141,7 +189,12 @@ internal fun DownloadsContent(
 }
 
 @Composable
-private fun DownloadsTopBar(count: Int, onBack: () -> Unit, onOpenSettings: () -> Unit) {
+private fun DownloadsTopBar(
+    count: Int,
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onClearHistory: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -172,6 +225,19 @@ private fun DownloadsTopBar(count: Int, onBack: () -> Unit, onOpenSettings: () -
                     text = "$count saved $noun",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (count > 0) {
+            IconButton(
+                onClick = onClearHistory,
+                modifier = Modifier.size(48.dp),
+            ) {
+                MovraIcon(
+                    icon = MovraIcon.Delete,
+                    contentDescription = "Clear download history",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    size = 22.dp,
                 )
             }
         }

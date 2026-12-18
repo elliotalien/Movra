@@ -15,16 +15,25 @@ import kotlinx.coroutines.test.setMain
 import org.drinkless.tdlib.TdApi
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatListViewModelTest {
 
-    /** Main list holds chats 1..[total], ordered by id; LoadChats pages them in. */
-    private class ListClient(scope: CoroutineScope, val total: Int) :
-        TdClient(TdNative { _, r -> r(TdApi.Ok()) }, scope) {
+    /**
+     * Main list holds chats 1..[total], archive list holds chats
+     * [ARCHIVE_ID_BASE]+1..[ARCHIVE_ID_BASE]+[archivedTotal], ordered by id;
+     * LoadChats pages each list in.
+     */
+    private class ListClient(
+        scope: CoroutineScope,
+        val total: Int,
+        val archivedTotal: Int = 0,
+    ) : TdClient(TdNative { _, r -> r(TdApi.Ok()) }, scope) {
         var loaded = 0
+        var archivedLoaded = 0
         val loadQueries = mutableListOf<TdApi.LoadChats>()
 
         override suspend fun <T : TdApi.Object> send(query: TdApi.Object): T {
@@ -32,23 +41,46 @@ class ChatListViewModelTest {
             return when (query) {
                 is TdApi.LoadChats -> {
                     loadQueries += query
-                    if (loaded >= total) throw TdException(404, "Not Found")
-                    loaded = minOf(total, loaded + query.limit)
+                    when (query.chatList) {
+                        is TdApi.ChatListArchive -> {
+                            if (archivedLoaded >= archivedTotal) throw TdException(404, "Not Found")
+                            archivedLoaded = minOf(archivedTotal, archivedLoaded + query.limit)
+                        }
+                        else -> {
+                            if (loaded >= total) throw TdException(404, "Not Found")
+                            loaded = minOf(total, loaded + query.limit)
+                        }
+                    }
                     TdApi.Ok()
                 }
-                is TdApi.GetChats -> {
-                    val ids = (total downTo 1).take(minOf(loaded, query.limit)).map { it.toLong() }
-                    TdApi.Chats(ids.size, ids.toLongArray())
+                is TdApi.GetChats -> when (query.chatList) {
+                    is TdApi.ChatListArchive -> {
+                        val ids = (archivedTotal downTo 1)
+                            .take(minOf(archivedLoaded, query.limit))
+                            .map { ARCHIVE_ID_BASE + it.toLong() }
+                        TdApi.Chats(ids.size, ids.toLongArray())
+                    }
+                    else -> {
+                        val ids = (total downTo 1).take(minOf(loaded, query.limit)).map { it.toLong() }
+                        TdApi.Chats(ids.size, ids.toLongArray())
+                    }
                 }
                 is TdApi.GetChat -> chat(query.chatId)
                 else -> TdApi.Ok()
             } as T
         }
 
-        fun chat(id: Long) = TdApi.Chat().apply {
-            this.id = id
-            title = "Chat $id"
-            positions = arrayOf(TdApi.ChatPosition(TdApi.ChatListMain(), id * 10, false, null))
+        fun chat(id: Long): TdApi.Chat {
+            val list: TdApi.ChatList = if (id >= ARCHIVE_ID_BASE) TdApi.ChatListArchive() else TdApi.ChatListMain()
+            return TdApi.Chat().apply {
+                this.id = id
+                title = "Chat $id"
+                positions = arrayOf(TdApi.ChatPosition(list, id * 10, false, null))
+            }
+        }
+
+        companion object {
+            const val ARCHIVE_ID_BASE = 1000L
         }
     }
 
@@ -100,6 +132,89 @@ class ChatListViewModelTest {
         assertEquals(300, vm.chats.value.size)
         assertEquals(before + 1, emissions)
         job.cancel()
+    }
+
+    @Test
+    fun loadsArchivedChatsSeparatelyFromMainList() = runTest(main) {
+        val client = ListClient(CoroutineScope(main), total = 3, archivedTotal = 2)
+        val vm = ChatListViewModel(client)
+
+        vm.load()
+        advanceUntilIdle()
+
+        assertEquals(listOf(3L, 2L, 1L), vm.chats.value.map { it.chatId })
+        assertEquals(listOf(1002L, 1001L), vm.archivedChats.value.map { it.chatId })
+        assertTrue(vm.archivedChats.value.all { it.isArchived })
+        assertTrue(vm.chats.value.none { it.isArchived })
+    }
+
+    @Test
+    fun chatMovingToArchiveAndBackUpdatesBothLists() = runTest(main) {
+        val client = ListClient(CoroutineScope(main), total = 2)
+        val vm = ChatListViewModel(client)
+        vm.load()
+        advanceUntilIdle()
+
+        client.emitUpdate(
+            TdApi.UpdateChatPosition(
+                1L,
+                TdApi.ChatPosition(TdApi.ChatListMain(), 0L, false, null),
+            )
+        )
+        client.emitUpdate(
+            TdApi.UpdateChatPosition(
+                1L,
+                TdApi.ChatPosition(TdApi.ChatListArchive(), 77L, false, null),
+            )
+        )
+        advanceUntilIdle()
+        assertEquals(listOf(2L), vm.chats.value.map { it.chatId })
+        assertEquals(listOf(1L), vm.archivedChats.value.map { it.chatId })
+
+        client.emitUpdate(
+            TdApi.UpdateChatPosition(
+                1L,
+                TdApi.ChatPosition(TdApi.ChatListArchive(), 0L, false, null),
+            )
+        )
+        client.emitUpdate(
+            TdApi.UpdateChatPosition(
+                1L,
+                TdApi.ChatPosition(TdApi.ChatListMain(), 33L, false, null),
+            )
+        )
+        advanceUntilIdle()
+        assertEquals(listOf(1L, 2L), vm.chats.value.map { it.chatId })
+        assertTrue(vm.archivedChats.value.isEmpty())
+    }
+
+    @Test
+    fun chatPhotosAreLoadedAndUpdated() = runTest(main) {
+        val client = ListClient(CoroutineScope(main), total = 0)
+        val vm = ChatListViewModel(client)
+        advanceUntilIdle()
+
+        fun photoInfo(fileId: Int, uniqueId: String) = TdApi.ChatPhotoInfo().apply {
+            small = TdApi.File().apply {
+                id = fileId
+                remote = TdApi.RemoteFile().apply { this.uniqueId = uniqueId }
+            }
+        }
+
+        val chat = client.chat(5L)
+        chat.photo = photoInfo(77, "unique-77")
+        client.emitUpdate(TdApi.UpdateNewChat(chat))
+        advanceUntilIdle()
+
+        val item = vm.chats.value.single()
+        assertEquals(77, item.photoFileId)
+        assertEquals("chat-photo-unique-77", item.photoCacheKey)
+
+        client.emitUpdate(TdApi.UpdateChatPhoto(5L, photoInfo(88, "unique-88")))
+        advanceUntilIdle()
+        val updated = vm.chats.value.single()
+        assertEquals(88, updated.photoFileId)
+        assertEquals("chat-photo-unique-88", updated.photoCacheKey)
     }
 
     @Test

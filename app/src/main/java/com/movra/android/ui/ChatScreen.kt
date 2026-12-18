@@ -53,27 +53,37 @@ fun ChatScreen(
     viewModel: ChatViewModel,
     title: String = "",
     onBack: () -> Unit,
+    hideTextMessages: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
     val messages by viewModel.messages.collectAsState()
+    val visibleMessages = remember(messages, hideTextMessages) {
+        if (hideTextMessages) {
+            messages
+                .filter { it.media != null }
+                .map { it.copy(text = null) }
+        } else {
+            messages
+        }
+    }
     val error by viewModel.error.collectAsState()
     val listState = rememberLazyListState()
 
     var didInitialScroll by remember(viewModel.chatId) { mutableStateOf(false) }
     var prevSize by remember(viewModel.chatId) { mutableStateOf(0) }
     var prevFirstId by remember(viewModel.chatId) { mutableStateOf<Long?>(null) }
-    LaunchedEffect(messages) {
-        if (messages.isEmpty()) return@LaunchedEffect
-        val firstId = messages.first().id
+    LaunchedEffect(visibleMessages) {
+        if (visibleMessages.isEmpty()) return@LaunchedEffect
+        val firstId = visibleMessages.first().id
         when {
             !didInitialScroll -> {
-                listState.scrollToItem(messages.lastIndex)
+                listState.scrollToItem(visibleMessages.lastIndex)
                 didInitialScroll = true
             }
-            prevFirstId != null && firstId != prevFirstId && messages.size > prevSize -> {
+            prevFirstId != null && firstId != prevFirstId && visibleMessages.size > prevSize -> {
                 // Older messages were prepended: keep the same anchor item in view.
-                val added = messages.size - prevSize
+                val added = visibleMessages.size - prevSize
                 listState.scrollToItem(
                     listState.firstVisibleItemIndex + added,
                     listState.firstVisibleItemScrollOffset
@@ -81,10 +91,10 @@ fun ChatScreen(
             }
             !listState.canScrollForward -> {
                 // Already at the bottom: follow new arrivals.
-                listState.scrollToItem(messages.lastIndex)
+                listState.scrollToItem(visibleMessages.lastIndex)
             }
         }
-        prevSize = messages.size
+        prevSize = visibleMessages.size
         prevFirstId = firstId
     }
 
@@ -137,6 +147,14 @@ fun ChatScreen(
                         )
                     }
                     messages.isEmpty() -> ChatSkeleton()
+                    visibleMessages.isEmpty() -> {
+                        MovraEmptyState(
+                            icon = MovraIcon.File,
+                            title = "No media in this chat",
+                            body = "Text messages are hidden. Turn off Hide text messages in Settings to see them.",
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
                     else -> {
                         LazyColumn(
                             state = listState,
@@ -144,7 +162,7 @@ fun ChatScreen(
                             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            items(messages, key = { it.id }) { message ->
+                            items(visibleMessages, key = { it.id }) { message ->
                                 MediaMessage(
                                     message = message,
                                     thumbnailLoader = viewModel.thumbnailLoader,

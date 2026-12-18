@@ -55,6 +55,8 @@ fun SettingsScreen(
     cacheStats: CacheStats = CacheStats(),
     onSelectCacheLimit: (Long) -> Unit = {},
     onClearCache: () -> Unit = {},
+    hideTextMessages: Boolean = false,
+    onToggleHideTextMessages: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onBack() }
@@ -240,6 +242,23 @@ fun SettingsScreen(
                             "Temporary data only. Downloaded files are kept."
                         },
                         onClick = { showClearConfirm = true },
+                    )
+                }
+
+                item(key = "label-chats") {
+                    SectionLabel("Chats")
+                }
+                item(key = "hide-text-messages") {
+                    SettingsActionRow(
+                        icon = MovraIcon.Chat,
+                        title = "Hide text messages",
+                        subtitle = if (hideTextMessages) {
+                            "Only photos, videos, documents and audio are shown. Tap to show text again."
+                        } else {
+                            "Show only media messages in chats and hide text messages."
+                        },
+                        trailing = if (hideTextMessages) "On" else "Off",
+                        onClick = onToggleHideTextMessages,
                     )
                 }
 

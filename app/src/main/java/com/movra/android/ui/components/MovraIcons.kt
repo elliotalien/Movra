@@ -24,7 +24,7 @@ import kotlin.math.sin
 /** Authored line icons. One 24-unit grid, one 2dp round-cap stroke. */
 enum class MovraIcon {
     Back, Download, Check, Close, LogOut, Retry, File, Image, Video, Mic, Music,
-    Alert, ChevronRight, Lock, Mail, Chat, Play, Pause, Settings
+    Alert, ChevronRight, Lock, Mail, Chat, Play, Pause, Settings, Delete, Archive
 }
 
 @Composable
@@ -170,6 +170,18 @@ fun MovraIcon(
                 MovraIcon.Pause -> {
                     roundRect(7f, 5f, 3.4f, 14f, 1.2f, fill = true)
                     roundRect(13.6f, 5f, 3.4f, 14f, 1.2f, fill = true)
+                }
+                MovraIcon.Archive -> {
+                    roundRect(3f, 4f, 18f, 4.5f, 1.5f)
+                    polyline(5f to 8.5f, 5f to 19.5f, 19f to 19.5f, 19f to 8.5f)
+                    line(10f, 13f, 14f, 13f)
+                }
+                MovraIcon.Delete -> {
+                    line(4f, 7f, 20f, 7f)
+                    polyline(9f to 7f, 9f to 4.5f, 15f to 4.5f, 15f to 7f)
+                    polyline(6f to 7f, 7.4f to 20f, 16.6f to 20f, 18f to 7f)
+                    line(10f, 11f, 10f, 16.5f)
+                    line(14f, 11f, 14f, 16.5f)
                 }
                 MovraIcon.Settings -> {
                     // Eight-tooth cog with a centre hole.

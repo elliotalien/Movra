@@ -128,6 +128,11 @@ class DownloadHistoryStore(
         return added
     }
 
+    /** Removes every history entry; downloaded files on the device are untouched. */
+    suspend fun clear() {
+        dataStore.edit { prefs -> prefs.remove(KEY) }
+    }
+
     private companion object {
         val KEY = stringPreferencesKey("records_v1")
     }

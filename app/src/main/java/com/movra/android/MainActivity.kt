@@ -8,6 +8,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +32,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.movra.android.data.DisplaySettingsStore
 import com.movra.android.data.DownloadHistoryStore
 import com.movra.android.data.PendingJobsStore
 import com.movra.android.domain.AppUpdateViewModel
@@ -52,6 +59,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private sealed interface MovraScreen {
+    data object Chats : MovraScreen
+    data object Downloads : MovraScreen
+    data object Settings : MovraScreen
+    data class Chat(val chatId: Long) : MovraScreen
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -114,6 +128,8 @@ class MainActivity : ComponentActivity() {
 
                         val mediaSaver = remember { MediaStoreSaver.create(this@MainActivity) }
                         val historyStore = remember { DownloadHistoryStore(this@MainActivity, tdScope) }
+                        val displaySettings = remember { DisplaySettingsStore(this@MainActivity, tdScope) }
+                        val hideTextMessages by displaySettings.hideTextMessages.collectAsState()
                         val pendingStore = remember { PendingJobsStore(this@MainActivity, tdScope) }
                         val app = application as MovraApplication
                         val mediaCache = remember { app.mediaCache }
@@ -188,85 +204,107 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        val selected = selectedChatId
-                        if (showDownloads) {
-                            DownloadsScreen(
-                                store = historyStore,
-                                onBack = { showDownloads = false },
-                                onOpenSettings = {
-                                    showDownloads = false
-                                    showSettings = true
-                                },
-                            )
-                        } else if (showSettings) {
-                            SettingsScreen(
-                                updateState = updateState,
-                                onCheckUpdate = { updateViewModel.check(force = true) },
-                                onDownloadUpdate = { updateViewModel.download(this@MainActivity) },
-                                onRetryUpdate = { updateViewModel.retry(this@MainActivity) },
-                                onLogout = {
-                                    showSettings = false
-                                    doLogout()
-                                },
-                                onBack = { showSettings = false },
-                                cacheStats = cacheStats,
-                                onSelectCacheLimit = { newLimit ->
-                                    composeScope.launch {
-                                        withContext(Dispatchers.IO) {
-                                            app.currentImageLoader()
-                                            mediaCache.setCacheLimit(newLimit)
-                                            mediaCache.refreshStats()
+                        val screen: MovraScreen = when {
+                            showDownloads -> MovraScreen.Downloads
+                            showSettings -> MovraScreen.Settings
+                            selectedChatId != null -> MovraScreen.Chat(selectedChatId!!)
+                            else -> MovraScreen.Chats
+                        }
+                        AnimatedContent(
+                            targetState = screen,
+                            transitionSpec = {
+                                (fadeIn(tween(durationMillis = 220)) +
+                                    slideInVertically(tween(durationMillis = 260)) { it / 32 }) togetherWith
+                                    fadeOut(tween(durationMillis = 140))
+                            },
+                            label = "movraScreen",
+                        ) { target ->
+                            when (target) {
+                                MovraScreen.Downloads -> DownloadsScreen(
+                                    store = historyStore,
+                                    onBack = { showDownloads = false },
+                                    onOpenSettings = {
+                                        showDownloads = false
+                                        showSettings = true
+                                    },
+                                )
+                                MovraScreen.Settings -> SettingsScreen(
+                                    updateState = updateState,
+                                    onCheckUpdate = { updateViewModel.check(force = true) },
+                                    onDownloadUpdate = { updateViewModel.download(this@MainActivity) },
+                                    onRetryUpdate = { updateViewModel.retry(this@MainActivity) },
+                                    onLogout = {
+                                        showSettings = false
+                                        doLogout()
+                                    },
+                                    onBack = { showSettings = false },
+                                    hideTextMessages = hideTextMessages,
+                                    onToggleHideTextMessages = {
+                                        composeScope.launch {
+                                            displaySettings.setHideTextMessages(!hideTextMessages)
+                                        }
+                                    },
+                                    cacheStats = cacheStats,
+                                    onSelectCacheLimit = { newLimit ->
+                                        composeScope.launch {
+                                            withContext(Dispatchers.IO) {
+                                                app.currentImageLoader()
+                                                mediaCache.setCacheLimit(newLimit)
+                                                mediaCache.refreshStats()
+                                            }
+                                        }
+                                    },
+                                    onClearCache = {
+                                        composeScope.launch {
+                                            withContext(Dispatchers.IO) {
+                                                mediaCache.clearCache(client)
+                                                mediaCache.refreshStats()
+                                            }
+                                        }
+                                    },
+                                )
+                                MovraScreen.Chats -> ChatListScreen(
+                                    viewModel = chatListViewModel,
+                                    onChatSelected = { selectedChatId = it },
+                                    onOpenDownloads = { showDownloads = true },
+                                    onOpenSettings = { showSettings = true },
+                                )
+                                is MovraScreen.Chat -> {
+                                    val selected = target.chatId
+                                    val chatFactory = remember(client, selected, downloadManager) {
+                                        object : ViewModelProvider.Factory {
+                                            @Suppress("UNCHECKED_CAST")
+                                            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                                                ChatViewModel(client, selected, downloadManager) as T
                                         }
                                     }
-                                },
-                                onClearCache = {
-                                    composeScope.launch {
-                                        withContext(Dispatchers.IO) {
-                                            mediaCache.clearCache(client)
-                                            mediaCache.refreshStats()
+                                    // Scoped to this chat screen, not the activity: leaving
+                                    // the chat clears the view model, so closed chats stop
+                                    // collecting every TDLib update in the background.
+                                    val chatStoreOwner = remember(selected) {
+                                        object : ViewModelStoreOwner {
+                                            override val viewModelStore = ViewModelStore()
                                         }
                                     }
-                                },
-                            )
-                        } else if (selected == null) {
-                            ChatListScreen(
-                                viewModel = chatListViewModel,
-                                onChatSelected = { selectedChatId = it },
-                                onOpenDownloads = { showDownloads = true },
-                                onOpenSettings = { showSettings = true },
-                            )
-                        } else {
-                            val chatFactory = remember(client, selected, downloadManager) {
-                                object : ViewModelProvider.Factory {
-                                    @Suppress("UNCHECKED_CAST")
-                                    override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                                        ChatViewModel(client, selected, downloadManager) as T
+                                    DisposableEffect(chatStoreOwner) {
+                                        onDispose { chatStoreOwner.viewModelStore.clear() }
+                                    }
+                                    val chatViewModel: ChatViewModel = viewModel(
+                                        viewModelStoreOwner = chatStoreOwner,
+                                        key = "chat-$selected",
+                                        factory = chatFactory,
+                                    )
+                                    val chats by chatListViewModel.chats.collectAsState()
+                                    val chatTitle = chats.firstOrNull { it.chatId == selected }?.title ?: ""
+                                    LaunchedEffect(selected) { chatViewModel.loadInitial() }
+                                    ChatScreen(
+                                        viewModel = chatViewModel,
+                                        title = chatTitle,
+                                        hideTextMessages = hideTextMessages,
+                                        onBack = { selectedChatId = null }
+                                    )
                                 }
                             }
-                            // Scoped to this chat screen, not the activity: leaving
-                            // the chat clears the view model, so closed chats stop
-                            // collecting every TDLib update in the background.
-                            val chatStoreOwner = remember(selected) {
-                                object : ViewModelStoreOwner {
-                                    override val viewModelStore = ViewModelStore()
-                                }
-                            }
-                            DisposableEffect(chatStoreOwner) {
-                                onDispose { chatStoreOwner.viewModelStore.clear() }
-                            }
-                            val chatViewModel: ChatViewModel = viewModel(
-                                viewModelStoreOwner = chatStoreOwner,
-                                key = "chat-$selected",
-                                factory = chatFactory,
-                            )
-                            val chats by chatListViewModel.chats.collectAsState()
-                            val chatTitle = chats.firstOrNull { it.chatId == selected }?.title ?: ""
-                            LaunchedEffect(selected) { chatViewModel.loadInitial() }
-                            ChatScreen(
-                                viewModel = chatViewModel,
-                                title = chatTitle,
-                                onBack = { selectedChatId = null }
-                            )
                         }
                     } else {
                         AuthScreen(authViewModel)
