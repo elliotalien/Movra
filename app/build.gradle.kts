@@ -22,8 +22,8 @@ android {
         applicationId = "com.movra.android"
         minSdk = 29
         targetSdk = 35
-        versionCode = 16
-        versionName = "2.2.14"
+        versionCode = 17
+        versionName = "2.2.15"
 
         buildConfigField("int", "API_ID", apiIdValue)
         buildConfigField("String", "API_HASH", "\"$apiHashValue\"")
