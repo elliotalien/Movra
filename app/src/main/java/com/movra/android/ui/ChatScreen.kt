@@ -1,6 +1,19 @@
 package com.movra.android.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,10 +36,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,10 +50,15 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,6 +67,7 @@ import com.movra.android.ui.components.MediaMessage
 import com.movra.android.ui.components.MovraEmptyState
 import com.movra.android.ui.components.MovraErrorBanner
 import com.movra.android.ui.components.MovraIcon
+import kotlinx.coroutines.launch
 
 @Composable
 fun ChatScreen(
@@ -107,6 +128,13 @@ fun ChatScreen(
     LaunchedEffect(nearTop, messages.size) {
         if (nearTop && messages.isNotEmpty()) viewModel.loadOlder()
     }
+    val topBarElevated by remember {
+        derivedStateOf { listState.canScrollBackward }
+    }
+    val showScrollToBottom by remember {
+        derivedStateOf { listState.canScrollForward }
+    }
+    val coroutineScope = rememberCoroutineScope()
 
     Box(
         modifier = modifier
@@ -119,7 +147,12 @@ fun ChatScreen(
                 .widthIn(max = 720.dp)
                 .align(Alignment.TopCenter)
         ) {
-            ChatTopBar(title = title, onBack = onBack)
+            ChatTopBar(
+                title = title,
+                onBack = onBack,
+                hideTextMessages = hideTextMessages,
+                elevated = topBarElevated,
+            )
 
             if (error != null && messages.isNotEmpty()) {
                 MovraErrorBanner(
@@ -159,8 +192,8 @@ fun ChatScreen(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(24.dp),
                         ) {
                             items(visibleMessages, key = { it.id }) { message ->
                                 MediaMessage(
@@ -171,6 +204,24 @@ fun ChatScreen(
                                 )
                             }
                         }
+                        AnimatedVisibility(
+                            visible = showScrollToBottom,
+                            enter = fadeIn(animationSpec = tween(180)) + scaleIn(initialScale = 0.88f, animationSpec = tween(180)),
+                            exit = fadeOut(animationSpec = tween(150)) + scaleOut(targetScale = 0.88f, animationSpec = tween(150)),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 16.dp, bottom = 16.dp),
+                        ) {
+                            ScrollToBottomDisc(
+                                onClick = {
+                                    if (visibleMessages.isNotEmpty()) {
+                                        coroutineScope.launch {
+                                            listState.animateScrollToItem(visibleMessages.lastIndex)
+                                        }
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -179,8 +230,29 @@ fun ChatScreen(
 }
 
 @Composable
-internal fun ChatTopBar(title: String, onBack: () -> Unit) {
-    Column(modifier = Modifier.statusBarsPadding()) {
+internal fun ChatTopBar(
+    title: String,
+    onBack: () -> Unit,
+    hideTextMessages: Boolean = false,
+    elevated: Boolean = false,
+) {
+    val colors = MaterialTheme.colorScheme
+    val barContainerColor by animateColorAsState(
+        targetValue = if (elevated) colors.surface else colors.background,
+        animationSpec = tween(durationMillis = 180),
+        label = "chatTopBarColor",
+    )
+    val dividerColor by animateColorAsState(
+        targetValue = if (elevated) colors.outlineVariant else colors.outlineVariant.copy(alpha = 0.45f),
+        animationSpec = tween(durationMillis = 180),
+        label = "chatTopBarDivider",
+    )
+
+    Column(
+        modifier = Modifier
+            .background(barContainerColor)
+            .statusBarsPadding(),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -195,28 +267,82 @@ internal fun ChatTopBar(title: String, onBack: () -> Unit) {
                 MovraIcon(
                     icon = MovraIcon.Back,
                     contentDescription = "Back",
-                    tint = MaterialTheme.colorScheme.onBackground,
+                    tint = colors.onBackground,
                 )
             }
             Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = title.ifBlank { "Chat" },
                 style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = colors.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (hideTextMessages) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = colors.surfaceVariant,
+                    contentColor = colors.onSurfaceVariant,
+                    border = BorderStroke(Dp.Hairline, colors.outlineVariant),
+                ) {
+                    Text(
+                        text = "Media only",
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                    )
+                }
+            }
         }
         HorizontalDivider(
             thickness = Dp.Hairline,
-            color = MaterialTheme.colorScheme.outlineVariant,
+            color = dividerColor,
         )
     }
 }
 
 @Composable
+private fun ScrollToBottomDisc(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = colors.surface,
+        contentColor = colors.onSurface,
+        border = BorderStroke(Dp.Hairline, colors.outlineVariant),
+        modifier = modifier
+            .size(48.dp)
+            .semantics { contentDescription = "Scroll to bottom" },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            MovraIcon(
+                icon = MovraIcon.ChevronRight,
+                contentDescription = null,
+                tint = colors.onSurface,
+                size = 20.dp,
+                modifier = Modifier.rotate(90f),
+            )
+        }
+    }
+}
+
+@Composable
 private fun ChatSkeleton() {
+    val transition = rememberInfiniteTransition(label = "chatSkeletonPulse")
+    val alpha by transition.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "chatSkeletonAlpha",
+    )
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -224,7 +350,11 @@ private fun ChatSkeleton() {
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         repeat(2) { index ->
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { this.alpha = alpha },
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(if (index == 0) 0.86f else 0.7f)

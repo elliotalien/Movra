@@ -6,8 +6,10 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.view.TextureView
 import android.widget.ImageView
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
@@ -329,31 +333,16 @@ internal fun MediaMessageContent(
             }
         }
     } else null
-    val bubbleColor = if (message.isOutgoing) colors.tertiaryContainer else colors.surfaceVariant
-    val contentColor = if (message.isOutgoing) colors.onTertiaryContainer else colors.onSurface
-    val secondaryColor = contentColor.copy(alpha = 0.62f)
-    val bubbleShape = RoundedCornerShape(
-        topStart = 18.dp,
-        topEnd = 18.dp,
-        bottomStart = if (message.isOutgoing) 18.dp else 4.dp,
-        bottomEnd = if (message.isOutgoing) 4.dp else 18.dp,
-    )
+    val contentColor = colors.onBackground
+    val secondaryColor = colors.onSurfaceVariant
 
     Box(modifier = modifier.fillMaxWidth()) {
-        Surface(
+        Column(
             modifier = Modifier
-                .widthIn(max = 340.dp)
+                .widthIn(max = 360.dp)
                 .align(contentAlignment),
-            shape = bubbleShape,
-            color = bubbleColor,
-            contentColor = contentColor,
+            horizontalAlignment = if (message.isOutgoing) Alignment.End else Alignment.Start,
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                    .widthIn(max = 316.dp),
-                horizontalAlignment = if (message.isOutgoing) Alignment.End else Alignment.Start,
-            ) {
             when (val media = message.media) {
                 null -> Unit
                 is MediaUi.Photo -> ThumbnailTile(
@@ -382,6 +371,7 @@ internal fun MediaMessageContent(
                             cacheKey = "msg-$chatId-${message.id}-gif-thumb",
                             icon = MovraIcon.Image,
                             label = "GIF",
+                            badge = "GIF",
                             onClick = openClick,
                             fitToMedia = true,
                             mediaRatio = aspectRatioOf(media.width, media.height),
@@ -535,7 +525,6 @@ internal fun MediaMessageContent(
                     TimeRow(timeLabel, secondaryColor)
                 }
             }
-            }
         }
     }
 }
@@ -548,16 +537,18 @@ private fun MediaRow(
     previewFileId: Int? = null,
     previewKey: String = "",
 ) {
+    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        color = colors.surface,
+        contentColor = colors.onSurface,
+        border = BorderStroke(Dp.Hairline, colors.outlineVariant),
     ) {
         Row(
             modifier = Modifier
-                .heightIn(min = 64.dp)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .heightIn(min = 68.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (previewFileId != null) {
@@ -567,21 +558,22 @@ private fun MediaRow(
                     cacheBucket = CacheBucket.DOCUMENT,
                     icon = icon,
                     label = "",
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(44.dp),
                 )
             } else {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(44.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surface),
+                        .background(colors.surfaceVariant)
+                        .border(0.5.dp, colors.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     MovraIcon(
                         icon = icon,
                         contentDescription = null,
                         size = 20.dp,
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        tint = colors.onSurface,
                     )
                 }
             }
@@ -590,15 +582,16 @@ private fun MediaRow(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = colors.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (meta.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = meta,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -704,7 +697,7 @@ private fun DownloadFooter(
         }
         Text(
             text = timeLabel,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
             color = timeColor,
         )
         if (showButton) {
@@ -725,7 +718,7 @@ private fun TimeRow(timeLabel: String, timeColor: Color) {
     ) {
         Text(
             text = timeLabel,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
             color = timeColor,
         )
     }
@@ -793,6 +786,7 @@ private fun ThumbnailTile(
             .then(sizeModifier)
             .clip(shape)
             .background(colors.surfaceVariant)
+            .border(0.5.dp, colors.outlineVariant.copy(alpha = 0.65f), shape)
             .then(clickModifier)
             .clearAndSetSemantics {
                 contentDescription = if (badge != null) "$label, $badge" else label
@@ -846,15 +840,16 @@ private fun ThumbnailTile(
                 shape = MaterialTheme.shapes.extraSmall,
                 color = colors.scrim.copy(alpha = 0.72f),
                 contentColor = Color.White,
+                border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.22f)),
                 modifier = Modifier
                     .align(if (round) Alignment.BottomCenter else Alignment.BottomEnd)
                     .padding(if (round) 14.dp else 8.dp),
             ) {
                 Text(
                     text = it,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                 )
             }
         }
@@ -863,7 +858,8 @@ private fun ThumbnailTile(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(colors.scrim.copy(alpha = 0.55f)),
+                    .background(colors.scrim.copy(alpha = 0.55f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.22f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (loading) {
@@ -945,6 +941,7 @@ private fun InlineAnimationTile(
             .fitMedia(mediaRatio ?: DEFAULT_MEDIA_RATIO, mediaMaxHeight())
             .clip(MaterialTheme.shapes.medium)
             .background(Color.Black)
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.medium)
             .then(clickModifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -1000,6 +997,7 @@ private fun AnimatedGifTile(
             .fitMedia(mediaRatio ?: DEFAULT_MEDIA_RATIO, mediaMaxHeight())
             .clip(MaterialTheme.shapes.medium)
             .background(colors.surfaceVariant)
+            .border(0.5.dp, colors.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.medium)
             .then(clickModifier),
         contentAlignment = Alignment.Center,
     ) {
