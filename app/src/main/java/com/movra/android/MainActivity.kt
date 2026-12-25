@@ -9,11 +9,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -213,9 +216,30 @@ class MainActivity : ComponentActivity() {
                         AnimatedContent(
                             targetState = screen,
                             transitionSpec = {
-                                (fadeIn(tween(durationMillis = 220)) +
-                                    slideInVertically(tween(durationMillis = 260)) { it / 32 }) togetherWith
-                                    fadeOut(tween(durationMillis = 140))
+                                val isForward = when {
+                                    targetState is MovraScreen.Chats && initialState !is MovraScreen.Chats -> false
+                                    initialState is MovraScreen.Settings && targetState is MovraScreen.Downloads -> false
+                                    else -> true
+                                }
+                                val slideSpec = tween<IntOffset>(
+                                    durationMillis = 240,
+                                    easing = FastOutSlowInEasing,
+                                )
+                                val fadeInSpec = tween<Float>(
+                                    durationMillis = 240,
+                                    easing = FastOutSlowInEasing,
+                                )
+                                val fadeOutSpec = tween<Float>(
+                                    durationMillis = 160,
+                                    easing = FastOutSlowInEasing,
+                                )
+                                if (isForward) {
+                                    (slideInHorizontally(slideSpec) { it / 6 } + fadeIn(fadeInSpec)) togetherWith
+                                        (slideOutHorizontally(slideSpec) { -it / 10 } + fadeOut(fadeOutSpec))
+                                } else {
+                                    (slideInHorizontally(slideSpec) { -it / 6 } + fadeIn(fadeInSpec)) togetherWith
+                                        (slideOutHorizontally(slideSpec) { it / 10 } + fadeOut(fadeOutSpec))
+                                }
                             },
                             label = "movraScreen",
                         ) { target ->

@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -26,11 +27,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * A quiet floating action control: a small ivory circle with an app line
- * icon, a very light shadow, and a soft press scale.
+ * A quiet floating action control: a hairline-bordered tonal disc with an app
+ * line icon, a whisper-soft shadow, and tactile spring press physics.
  */
 @Composable
 fun MovraFloatingButton(
@@ -48,11 +50,12 @@ fun MovraFloatingButton(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium,
         ),
-        label = "settingsFabScale",
+        label = "floatingButtonScale",
     )
     val colors = MaterialTheme.colorScheme
     val isDark = colors.background.luminance() < 0.45f
-    val surface = if (isDark) colors.surfaceVariant else Color(0xFFF9F4E8)
+    val surface = if (isDark) colors.surfaceContainerHigh else Color(0xFFF9F4E8)
+    val border = colors.outlineVariant
     val iconTint = if (isDark) colors.onSurface else Color(0xFF222723)
 
     Box(
@@ -63,7 +66,7 @@ fun MovraFloatingButton(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
-                onClickLabel = "Open settings",
+                onClickLabel = contentDescription,
             ) {
                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 onClick()
@@ -79,13 +82,14 @@ fun MovraFloatingButton(
             modifier = Modifier
                 .size(52.dp)
                 .shadow(
-                    elevation = 3.dp,
+                    elevation = 2.dp,
                     shape = CircleShape,
-                    ambientColor = Color.Black.copy(alpha = 0.16f),
-                    spotColor = Color.Black.copy(alpha = 0.20f),
+                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.24f else 0.08f),
+                    spotColor = Color.Black.copy(alpha = if (isDark) 0.28f else 0.10f),
                 )
                 .clip(CircleShape)
-                .background(surface),
+                .background(surface)
+                .border(width = Dp.Hairline, color = border, shape = CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             MovraIcon(
