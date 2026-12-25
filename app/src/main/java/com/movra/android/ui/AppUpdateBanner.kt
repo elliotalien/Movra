@@ -6,7 +6,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,7 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.movra.android.domain.AppUpdateState
@@ -42,6 +46,8 @@ import com.movra.android.ui.components.MovraIcon
 import com.movra.android.ui.components.MovraSpinner
 
 private enum class InstallOutcome { STARTED, NEEDS_PERMISSION, FAILED }
+
+private val UpdateCardShape = RoundedCornerShape(16.dp)
 
 private fun installApk(context: Context, apkPath: String): InstallOutcome {
     val file = java.io.File(apkPath)
@@ -89,34 +95,75 @@ internal fun AppUpdateSection(
     onDownload: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    inCard: Boolean = false,
 ) {
     if (state is AppUpdateState.Idle) {
-        Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "App update",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = "Version $currentVersion",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        val rowContent: @Composable () -> Unit = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 64.dp)
+                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .border(
+                            width = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                            shape = RoundedCornerShape(12.dp),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MovraIcon(
+                        icon = MovraIcon.Download,
+                        contentDescription = null,
+                        size = 20.dp,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "App update",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Version $currentVersion",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                BannerAction(
+                    label = "Check",
+                    onClick = onCheck,
                 )
             }
-            TextButton(
-                onClick = onCheck,
-                shape = MaterialTheme.shapes.small,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                modifier = Modifier.heightIn(min = 48.dp),
+        }
+        if (inCard) {
+            Box(modifier = modifier.fillMaxWidth()) {
+                rowContent()
+            }
+        } else {
+            Surface(
+                modifier = modifier
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .fillMaxWidth(),
+                shape = UpdateCardShape,
+                color = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant),
+                shadowElevation = 0.dp,
+                tonalElevation = 0.dp,
             ) {
-                Text(text = "Check", style = MaterialTheme.typography.labelLarge)
+                rowContent()
             }
         }
     } else {
@@ -125,49 +172,67 @@ internal fun AppUpdateSection(
             onDownload = onDownload,
             onRetry = onRetry,
             modifier = modifier,
+            inCard = inCard,
         )
     }
 }
 
-/** Compact update card shown at the top of the chat list. */
+/** Compact update card shown at the top of the chat list or embedded inside Settings. */
 @Composable
 internal fun AppUpdateBanner(
     state: AppUpdateState,
     onDownload: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    inCard: Boolean = false,
 ) {
     if (state is AppUpdateState.Idle) return
     val context = LocalContext.current
     var installMessage by remember(state) { mutableStateOf<String?>(null) }
 
-    Surface(
-        modifier = modifier
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
+    val content: @Composable () -> Unit = {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val isActiveDownload = state is AppUpdateState.Downloading || state is AppUpdateState.Ready
             Box(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surface),
+                    .background(
+                        if (isActiveDownload) {
+                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                    )
+                    .border(
+                        width = 0.5.dp,
+                        color = if (isActiveDownload) {
+                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 MovraIcon(
-                    icon = MovraIcon.Download,
+                    icon = if (state is AppUpdateState.Ready) MovraIcon.Check else MovraIcon.Download,
                     contentDescription = null,
                     size = 20.dp,
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    tint = if (isActiveDownload) {
+                        MaterialTheme.colorScheme.tertiary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 when (state) {
                     AppUpdateState.Idle -> Unit
@@ -191,9 +256,12 @@ internal fun AppUpdateBanner(
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Version ${state.release.versionName} is ready to download.",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFeatureSettings = "tnum",
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -203,6 +271,7 @@ internal fun AppUpdateBanner(
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         val total = state.totalBytes
                         val label = if (total > 0) {
                             val percent = ((state.downloadedBytes * 100) / total).coerceIn(0, 100)
@@ -212,22 +281,32 @@ internal fun AppUpdateBanner(
                         }
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFeatureSettings = "tnum",
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         if (total > 0) {
                             LinearProgressIndicator(
                                 progress = { (state.downloadedBytes.toFloat() / total).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp)),
+                                color = MaterialTheme.colorScheme.tertiary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                strokeCap = StrokeCap.Round,
                             )
                         } else {
                             LinearProgressIndicator(
-                                modifier = Modifier.fillMaxWidth(),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp)),
+                                color = MaterialTheme.colorScheme.tertiary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                strokeCap = StrokeCap.Round,
                             )
                         }
                     }
@@ -237,10 +316,13 @@ internal fun AppUpdateBanner(
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = installMessage
                                 ?: "Version ${state.release.versionName} is downloaded.",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFeatureSettings = "tnum",
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -248,8 +330,9 @@ internal fun AppUpdateBanner(
                         Text(
                             text = "Update failed",
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = MaterialTheme.colorScheme.error,
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = state.message,
                             style = MaterialTheme.typography.bodySmall,
@@ -260,15 +343,22 @@ internal fun AppUpdateBanner(
             }
             when (state) {
                 AppUpdateState.Checking -> {
-                    MovraSpinner(
-                        size = 20.dp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Box(
+                        modifier = Modifier.size(48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MovraSpinner(
+                            size = 20.dp,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
+                    }
                 }
                 is AppUpdateState.Available -> {
+                    Spacer(modifier = Modifier.width(4.dp))
                     BannerAction("Update", onDownload)
                 }
                 is AppUpdateState.Ready -> {
+                    Spacer(modifier = Modifier.width(4.dp))
                     BannerAction("Install") {
                         installMessage = when (installApk(context, state.apkPath)) {
                             InstallOutcome.STARTED -> null
@@ -279,13 +369,35 @@ internal fun AppUpdateBanner(
                     }
                 }
                 is AppUpdateState.Failed -> {
+                    Spacer(modifier = Modifier.width(4.dp))
                     BannerAction("Retry", onRetry)
                 }
                 AppUpdateState.UpToDate -> {
+                    Spacer(modifier = Modifier.width(4.dp))
                     BannerAction("Check", onRetry)
                 }
                 else -> Unit
             }
+        }
+    }
+
+    if (inCard) {
+        Box(modifier = modifier.fillMaxWidth()) {
+            content()
+        }
+    } else {
+        Surface(
+            modifier = modifier
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .fillMaxWidth(),
+            shape = UpdateCardShape,
+            color = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant),
+            shadowElevation = 0.dp,
+            tonalElevation = 0.dp,
+        ) {
+            content()
         }
     }
 }
@@ -295,11 +407,11 @@ private fun BannerAction(label: String, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
         shape = MaterialTheme.shapes.small,
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
         colors = ButtonDefaults.textButtonColors(
             contentColor = MaterialTheme.colorScheme.primary,
         ),
-        modifier = Modifier.heightIn(min = 44.dp),
+        modifier = Modifier.heightIn(min = 48.dp),
     ) {
         Text(text = label, style = MaterialTheme.typography.labelLarge)
     }
