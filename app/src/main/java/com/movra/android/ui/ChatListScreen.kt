@@ -2,10 +2,18 @@ package com.movra.android.ui
 
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,7 +58,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -64,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import coil.imageLoader
@@ -219,6 +231,16 @@ internal fun ChatListContent(
         animationSpec = tween(durationMillis = 200),
         label = "archiveReveal",
     )
+    val isScrolled by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+        }
+    }
+    val headerDividerAlpha by animateFloatAsState(
+        targetValue = if (isScrolled) 1f else 0f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "headerDividerAlpha",
+    )
     // Ask for the next page while a few rows are still below the fold.
     val nearEnd by remember {
         derivedStateOf {
@@ -249,15 +271,31 @@ internal fun ChatListContent(
             } else {
                 ChatListHeader()
             }
+            HorizontalDivider(
+                thickness = Dp.Hairline,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = headerDividerAlpha),
+            )
 
             if (archivePullEnabled && archivePullFraction > 0.001f) {
+                val pullBgColor by animateColorAsState(
+                    targetValue = if (archiveArmed) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.surfaceVariant,
+                    animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+                    label = "archivePullBg",
+                )
+                val pullContentColor by animateColorAsState(
+                    targetValue = if (archiveArmed) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+                    label = "archivePullContent",
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(with(density) { (archiveHintHeightPx * archivePullFraction).toDp() })
                         .clipToBounds(),
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(archiveHintHeight)
@@ -265,27 +303,32 @@ internal fun ChatListContent(
                                 alpha = archivePullFraction.coerceIn(0f, 1f)
                                 translationY = -(1f - archivePullFraction) * archiveHintHeightPx
                             }
-                            .background(
-                                if (archiveArmed) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surfaceVariant
-                            )
-                            .padding(horizontal = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
+                            .background(pullBgColor),
                     ) {
-                        MovraIcon(
-                            icon = MovraIcon.Archive,
-                            contentDescription = null,
-                            size = 18.dp,
-                            tint = if (archiveArmed) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (archiveArmed) "Release for Archive" else "Swipe for Archive",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (archiveArmed) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            MovraIcon(
+                                icon = MovraIcon.Archive,
+                                contentDescription = null,
+                                size = 18.dp,
+                                tint = pullContentColor,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (archiveArmed) "Release for Archive" else "Swipe for Archive",
+                                style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.2.sp),
+                                color = pullContentColor,
+                            )
+                        }
+                        HorizontalDivider(
+                            thickness = Dp.Hairline,
+                            color = MaterialTheme.colorScheme.outlineVariant,
                         )
                     }
                 }
@@ -444,12 +487,12 @@ private fun ChatListHeader() {
 
 @Composable
 private fun ArchivedRow(count: Int, onClick: () -> Unit) {
-    val noun = if (count == 1) "chat" else "chats"
+    val tileShape = RoundedCornerShape(14.dp)
     Box(modifier = Modifier.padding(horizontal = 8.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 64.dp)
+                .heightIn(min = 66.dp)
                 .clip(MaterialTheme.shapes.medium)
                 .clickable(role = Role.Button, onClickLabel = "Open archived chats", onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -458,8 +501,9 @@ private fun ArchivedRow(count: Int, onClick: () -> Unit) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .clip(tileShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, tileShape),
                 contentAlignment = Alignment.Center,
             ) {
                 MovraIcon(
@@ -476,13 +520,29 @@ private fun ArchivedRow(count: Int, onClick: () -> Unit) {
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = "$count $noun",
+                    text = "Hidden from main list",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Spacer(modifier = Modifier.width(10.dp))
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
             MovraIcon(
                 icon = MovraIcon.ChevronRight,
                 contentDescription = null,
@@ -536,21 +596,24 @@ private fun ChatRow(chat: ChatListItem, onClick: () -> Unit) {
         imageLoader = context.imageLoader,
     )
     val showPhoto = photoModel != null && painter.state is AsyncImagePainter.State.Success
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val avatarFill = remember(chat.chatId, isDark) { editorialAvatarFill(chat.chatId, isDark) }
+    val avatarShape = RoundedCornerShape(14.dp)
     Box(modifier = Modifier.padding(horizontal = 8.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 64.dp)
+                .heightIn(min = 68.dp)
                 .clip(MaterialTheme.shapes.medium)
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .clip(avatarShape)
+                    .background(avatarFill),
                 contentAlignment = Alignment.Center,
             ) {
                 if (photoModel != null) {
@@ -569,6 +632,11 @@ private fun ChatRow(chat: ChatListItem, onClick: () -> Unit) {
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, avatarShape),
+                )
             }
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -588,12 +656,12 @@ private fun ChatRow(chat: ChatListItem, onClick: () -> Unit) {
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = formatListDate(chat.dateSec),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = chat.preview.ifBlank { "No messages yet" },
                     style = MaterialTheme.typography.bodyMedium,
@@ -606,20 +674,55 @@ private fun ChatRow(chat: ChatListItem, onClick: () -> Unit) {
     }
 }
 
+private val LightAvatarTones = listOf(
+    Color(0xFFEAE7DF), // warm stone
+    Color(0xFFE0E6DF), // pale sage
+    Color(0xFFEDE5D8), // warm sand
+    Color(0xFFDDE3DF), // slate moss
+    Color(0xFFE8E1DA), // soft clay
+    Color(0xFFE4E6E0), // cool parchment
+)
+
+private val DarkAvatarTones = listOf(
+    Color(0xFF232B27), // deep slate
+    Color(0xFF1F2B25), // deep sage
+    Color(0xFF2B2822), // deep umber
+    Color(0xFF1E2827), // deep moss
+    Color(0xFF2A2421), // deep clay
+    Color(0xFF222923), // deep lichen
+)
+
+private fun editorialAvatarFill(chatId: Long, isDark: Boolean): Color {
+    val palette = if (isDark) DarkAvatarTones else LightAvatarTones
+    val index = (((chatId % palette.size) + palette.size) % palette.size).toInt()
+    return palette[index]
+}
+
 @Composable
 private fun ChatListSkeleton() {
+    val infiniteTransition = rememberInfiniteTransition(label = "chatListSkeleton")
+    val pulseAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "chatListSkeletonAlpha",
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp),
+            .padding(top = 4.dp)
+            .graphicsLayer { alpha = pulseAlpha },
     ) {
         repeat(7) {
             Box(modifier = Modifier.padding(horizontal = 8.dp)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(64.dp)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .height(68.dp)
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -631,7 +734,7 @@ private fun ChatListSkeleton() {
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Box(
                             modifier = Modifier
