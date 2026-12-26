@@ -19,20 +19,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * A quiet floating action control: a hairline-bordered tonal disc with an app
- * line icon, a whisper-soft shadow, and tactile spring press physics.
+ * Floating iOS 26 Liquid Glass orb action control: a 56dp translucent glass
+ * disc inside a 64dp touch target, with a soft offset shadow, directional
+ * specular top catchlight and rim, and tactile spring press physics.
  */
 @Composable
 fun MovraFloatingButton(
@@ -45,17 +48,23 @@ fun MovraFloatingButton(
     val pressed by interactionSource.collectIsPressedAsState()
     val view = LocalView.current
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.94f else 1f,
+        targetValue = if (pressed) 0.93f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium,
         ),
         label = "floatingButtonScale",
     )
-    val colors = MaterialTheme.colorScheme
-    val surface = colors.surfaceContainerHigh
-    val border = colors.outlineVariant
-    val iconTint = colors.onSurface
+    val iconTint = MaterialTheme.colorScheme.onSurface
+    val glassTint = Color(0xFF221318).copy(alpha = 0.72f)
+    val rimBrush = Brush.linearGradient(
+        colors = listOf(
+            Color(0xFFFFF2F4).copy(alpha = 0.34f),
+            Color.White.copy(alpha = 0.12f),
+            Color.White.copy(alpha = 0.04f),
+            Color(0xFFE03C4E).copy(alpha = 0.18f),
+        ),
+    )
 
     Box(
         modifier = modifier
@@ -79,16 +88,32 @@ fun MovraFloatingButton(
     ) {
         Box(
             modifier = Modifier
-                .size(52.dp)
+                .size(56.dp)
                 .shadow(
-                    elevation = 2.dp,
+                    elevation = 10.dp,
                     shape = CircleShape,
-                    ambientColor = Color.Black.copy(alpha = 0.24f),
-                    spotColor = Color.Black.copy(alpha = 0.28f),
+                    ambientColor = Color.Black.copy(alpha = 0.42f),
+                    spotColor = Color.Black.copy(alpha = 0.56f),
                 )
                 .clip(CircleShape)
-                .background(surface)
-                .border(width = Dp.Hairline, color = border, shape = CircleShape),
+                .background(glassTint, CircleShape)
+                .drawBehind {
+                    val sheenHeight = size.height * 0.44f
+                    drawOval(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.24f),
+                                Color.White.copy(alpha = 0.05f),
+                                Color.Transparent,
+                            ),
+                            startY = 0f,
+                            endY = sheenHeight,
+                        ),
+                        topLeft = Offset(size.width * 0.12f, size.height * 0.03f),
+                        size = Size(size.width * 0.76f, sheenHeight),
+                    )
+                }
+                .border(width = 0.85.dp, brush = rimBrush, shape = CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             MovraIcon(
