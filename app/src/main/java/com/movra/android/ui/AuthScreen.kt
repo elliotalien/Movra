@@ -10,7 +10,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,16 +55,21 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.movra.android.domain.AuthUiState
 import com.movra.android.domain.AuthViewModel
-import com.movra.android.ui.components.LiquidGlassBackdrop
-import com.movra.android.ui.components.LiquidGlassSurface
 import com.movra.android.ui.components.MovraButton
 import com.movra.android.ui.components.MovraIcon
 import com.movra.android.ui.components.MovraSpinner
 import com.movra.android.ui.components.MovraWordmark
+
+private val XBlack = Color(0xFF000000)
+private val XSurface = Color(0xFF16181C)
+private val XDivider = Color(0xFF2F3336)
+private val XTextPrimary = Color(0xFFE7E9EA)
+private val XTextSecondary = Color(0xFF71767B)
+private val XBlue = Color(0xFF1D9BF0)
+private val XFieldShape = RoundedCornerShape(8.dp)
 
 @Composable
 fun AuthScreen(viewModel: AuthViewModel) {
@@ -78,9 +85,10 @@ fun AuthScreen(viewModel: AuthViewModel) {
         action()
     }
 
-    LiquidGlassBackdrop(
+    Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(XBlack),
     ) {
         Column(
             modifier = Modifier
@@ -90,344 +98,339 @@ fun AuthScreen(viewModel: AuthViewModel) {
                 .systemBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 24.dp)
                 .padding(top = 20.dp, bottom = 32.dp)
         ) {
-            MovraWordmark(modifier = Modifier.padding(horizontal = 4.dp))
-            Spacer(modifier = Modifier.height(40.dp))
+            MovraWordmark()
+            Spacer(modifier = Modifier.height(48.dp))
 
-            LiquidGlassSurface(
-                shape = RoundedCornerShape(28.dp),
+            AnimatedContent(
+                targetState = state,
+                contentKey = { it::class },
+                transitionSpec = {
+                    val forward = authStepOrder(targetState) >= authStepOrder(initialState)
+                    val enterOffset: (Int) -> Int = { width -> if (forward) width / 8 else -width / 8 }
+                    val exitOffset: (Int) -> Int = { width -> if (forward) -width / 8 else width / 8 }
+                    (fadeIn(tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
+                        slideInHorizontally(
+                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                            initialOffsetX = enterOffset,
+                        ))
+                        .togetherWith(
+                            fadeOut(tween(durationMillis = 150, easing = FastOutSlowInEasing)) +
+                                slideOutHorizontally(
+                                    animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                                    targetOffsetX = exitOffset,
+                                )
+                        )
+                        .using(SizeTransform(clip = false))
+                },
+                label = "authStep",
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                AnimatedContent(
-                    targetState = state,
-                    contentKey = { it::class },
-                    transitionSpec = {
-                        val forward = authStepOrder(targetState) >= authStepOrder(initialState)
-                        val enterOffset: (Int) -> Int = { width -> if (forward) width / 8 else -width / 8 }
-                        val exitOffset: (Int) -> Int = { width -> if (forward) -width / 8 else width / 8 }
-                        (fadeIn(tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
-                            slideInHorizontally(
-                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-                                initialOffsetX = enterOffset,
-                            ))
-                            .togetherWith(
-                                fadeOut(tween(durationMillis = 150, easing = FastOutSlowInEasing)) +
-                                    slideOutHorizontally(
-                                        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
-                                        targetOffsetX = exitOffset,
-                                    )
+            ) { s ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    when (s) {
+                        is AuthUiState.WaitingParameters -> AuthBusy("Preparing a secure connection…")
+                        is AuthUiState.LoggingOut -> AuthBusy("Signing out…")
+                        is AuthUiState.Ready -> AuthBusy("Signed in.")
+
+                        is AuthUiState.EnterPhone -> {
+                            var phone by remember { mutableStateOf("") }
+                            val canSubmit = phone.isNotBlank()
+                            val send = { if (canSubmit) submit { viewModel.submitPhone(phone.trim()) } }
+                            AuthStepHeader(
+                                title = "Sign in",
+                                intro = "Enter your phone number with the country code. Telegram will send you a confirmation code.",
                             )
-                            .using(SizeTransform(clip = false))
-                    },
-                    label = "authStep",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp),
-                ) { s ->
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        when (s) {
-                            is AuthUiState.WaitingParameters -> AuthBusy("Preparing a secure connection…")
-                            is AuthUiState.LoggingOut -> AuthBusy("Signing out…")
-                            is AuthUiState.Ready -> AuthBusy("Signed in.")
+                            Spacer(modifier = Modifier.height(24.dp))
+                            AuthField(
+                                value = phone,
+                                onValueChange = { phone = it },
+                                label = "Phone number",
+                                keyboardType = KeyboardType.Phone,
+                                imeAction = ImeAction.Done,
+                                onDone = send,
+                            )
+                            AuthError(error)
+                            Spacer(modifier = Modifier.height(20.dp))
+                            MovraButton(
+                                text = "Send code",
+                                onClick = send,
+                                enabled = canSubmit,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
 
-                            is AuthUiState.EnterPhone -> {
-                                var phone by remember { mutableStateOf("") }
-                                val canSubmit = phone.isNotBlank()
-                                val send = { if (canSubmit) submit { viewModel.submitPhone(phone.trim()) } }
-                                AuthStepHeader(
-                                    title = "Sign in",
-                                    intro = "Enter your phone number with the country code. Telegram will send you a confirmation code.",
-                                )
-                                Spacer(modifier = Modifier.height(24.dp))
-                                AuthField(
-                                    value = phone,
-                                    onValueChange = { phone = it },
-                                    label = "Phone number",
-                                    keyboardType = KeyboardType.Phone,
-                                    imeAction = ImeAction.Done,
-                                    onDone = send,
-                                )
-                                AuthError(error)
-                                Spacer(modifier = Modifier.height(16.dp))
-                                MovraButton(
-                                    text = "Send code",
-                                    onClick = send,
-                                    enabled = canSubmit,
-                                    modifier = Modifier.fillMaxWidth(),
+                        is AuthUiState.EnterCode -> {
+                            var code by remember { mutableStateOf("") }
+                            val canSubmit = code.isNotBlank()
+                            val confirm = { if (canSubmit) submit { viewModel.submitCode(code.trim()) } }
+                            AuthStepHeader(
+                                title = "Verification code",
+                                intro = if (s.phoneTail.isNotEmpty()) "Enter the code sent to ••••${s.phoneTail}."
+                                else "Enter the code from Telegram.",
+                            )
+                            Spacer(modifier = Modifier.height(24.dp))
+                            AuthField(
+                                value = code,
+                                onValueChange = { code = it },
+                                label = "Code",
+                                keyboardType = KeyboardType.NumberPassword,
+                                imeAction = ImeAction.Done,
+                                onDone = confirm,
+                            )
+                            AuthError(error)
+                            Spacer(modifier = Modifier.height(20.dp))
+                            MovraButton(
+                                text = "Confirm",
+                                onClick = confirm,
+                                enabled = canSubmit,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AuthLinks {
+                                AuthLink("Resend code", accent = true) { submit { viewModel.resendCode() } }
+                                AuthLink("Start over") { submit { viewModel.restartSignIn() } }
+                            }
+                            if (s.timeoutSec > 0) {
+                                Text(
+                                    text = "A new code can be requested after ${s.timeoutSec}s.",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = XTextSecondary,
                                 )
                             }
+                        }
 
-                            is AuthUiState.EnterCode -> {
-                                var code by remember { mutableStateOf("") }
-                                val canSubmit = code.isNotBlank()
-                                val confirm = { if (canSubmit) submit { viewModel.submitCode(code.trim()) } }
-                                AuthStepHeader(
-                                    title = "Verification code",
-                                    intro = if (s.phoneTail.isNotEmpty()) "Enter the code sent to ••••${s.phoneTail}."
-                                    else "Enter the code from Telegram.",
-                                )
-                                Spacer(modifier = Modifier.height(24.dp))
-                                AuthField(
-                                    value = code,
-                                    onValueChange = { code = it },
-                                    label = "Code",
-                                    keyboardType = KeyboardType.NumberPassword,
-                                    imeAction = ImeAction.Done,
-                                    onDone = confirm,
-                                )
-                                AuthError(error)
-                                Spacer(modifier = Modifier.height(16.dp))
-                                MovraButton(
-                                    text = "Confirm",
-                                    onClick = confirm,
-                                    enabled = canSubmit,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                AuthLinks {
-                                    AuthLink("Resend code") { submit { viewModel.resendCode() } }
-                                    AuthLink("Start over") { submit { viewModel.restartSignIn() } }
-                                }
-                                if (s.timeoutSec > 0) {
-                                    Text(
-                                        text = "A new code can be requested after ${s.timeoutSec}s.",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-
-                            is AuthUiState.EnterPassword -> {
-                                var password by remember { mutableStateOf("") }
-                                val canSubmit = password.isNotEmpty()
-                                val unlock = { if (canSubmit) submit { viewModel.submitPassword(password) } }
-                                AuthStepHeader(
-                                    title = "Two-step password",
-                                    intro = "Two-step verification is on. Enter your Telegram password to continue.",
-                                )
-                                if (!s.hint.isNullOrBlank()) {
-                                    Spacer(modifier = Modifier.height(16.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = Color(0xFF0E0E13).copy(alpha = 0.72f),
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        border = BorderStroke(Dp.Hairline, Color.White.copy(alpha = 0.12f)),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            MovraIcon(MovraIcon.Lock, contentDescription = null, size = 18.dp)
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                text = "Hint: ${s.hint}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                            )
-                                        }
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(24.dp))
-                                AuthField(
-                                    value = password,
-                                    onValueChange = { password = it },
-                                    label = "Password",
-                                    keyboardType = KeyboardType.Password,
-                                    imeAction = ImeAction.Done,
-                                    onDone = unlock,
-                                    isPassword = true,
-                                )
-                                AuthError(error)
-                                Spacer(modifier = Modifier.height(16.dp))
-                                MovraButton(
-                                    text = "Unlock",
-                                    onClick = unlock,
-                                    enabled = canSubmit,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                AuthLinks { AuthLink("Start over") { submit { viewModel.restartSignIn() } } }
-                            }
-
-                            is AuthUiState.EnterEmail -> {
-                                var email by remember { mutableStateOf("") }
-                                val canSubmit = email.isNotBlank()
-                                val send = { if (canSubmit) submit { viewModel.submitEmail(email.trim()) } }
-                                AuthStepHeader(
-                                    title = "Confirm email",
-                                    intro = "Confirm the email address linked to your Telegram account.",
-                                )
-                                Spacer(modifier = Modifier.height(24.dp))
-                                AuthField(
-                                    value = email,
-                                    onValueChange = { email = it },
-                                    label = "Email address",
-                                    keyboardType = KeyboardType.Email,
-                                    imeAction = ImeAction.Done,
-                                    onDone = send,
-                                )
-                                AuthError(error)
-                                Spacer(modifier = Modifier.height(16.dp))
-                                MovraButton(
-                                    text = "Send code",
-                                    onClick = send,
-                                    enabled = canSubmit,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                AuthLinks { AuthLink("Start over") { submit { viewModel.restartSignIn() } } }
-                            }
-
-                            is AuthUiState.EnterEmailCode -> {
-                                var code by remember { mutableStateOf("") }
-                                val canSubmit = code.isNotBlank()
-                                val confirm = { if (canSubmit) submit { viewModel.submitEmailCode(code.trim()) } }
-                                AuthStepHeader(
-                                    title = "Email verification",
-                                    intro = if (s.email.isNotBlank()) "Enter the code sent to ${s.email}."
-                                    else "Enter the code sent to your email.",
-                                )
-                                Spacer(modifier = Modifier.height(24.dp))
-                                AuthField(
-                                    value = code,
-                                    onValueChange = { code = it },
-                                    label = "Email code",
-                                    keyboardType = KeyboardType.NumberPassword,
-                                    imeAction = ImeAction.Done,
-                                    onDone = confirm,
-                                )
-                                AuthError(error)
-                                Spacer(modifier = Modifier.height(16.dp))
-                                MovraButton(
-                                    text = "Confirm",
-                                    onClick = confirm,
-                                    enabled = canSubmit,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                AuthLinks {
-                                    AuthLink("Resend email code") { submit { viewModel.resendEmailCode() } }
-                                    AuthLink("Start over") { submit { viewModel.restartSignIn() } }
-                                }
-                            }
-
-                            is AuthUiState.Registration -> {
-                                var first by remember { mutableStateOf("") }
-                                var last by remember { mutableStateOf("") }
-                                val canSubmit = first.isNotBlank()
-                                val create = {
-                                    if (canSubmit) submit { viewModel.submitRegistration(first.trim(), last.trim()) }
-                                }
-                                AuthStepHeader(
-                                    title = "Create account",
-                                    intro = "Create your Telegram account. This name is shown to people you message.",
-                                )
-                                Spacer(modifier = Modifier.height(24.dp))
-                                AuthField(
-                                    value = first,
-                                    onValueChange = { first = it },
-                                    label = "First name",
-                                    imeAction = ImeAction.Next,
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                AuthField(
-                                    value = last,
-                                    onValueChange = { last = it },
-                                    label = "Last name (optional)",
-                                    imeAction = ImeAction.Done,
-                                    onDone = create,
-                                )
-                                AuthError(error)
-                                Spacer(modifier = Modifier.height(16.dp))
-                                MovraButton(
-                                    text = "Create account",
-                                    onClick = create,
-                                    enabled = canSubmit,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                AuthLinks { AuthLink("Start over") { submit { viewModel.restartSignIn() } } }
-                            }
-
-                            is AuthUiState.UnsupportedOtherDevice -> {
-                                AuthStepHeader(
-                                    title = "Confirm on another device",
-                                    intro = "Approve this sign-in on a device where Telegram is already open. " +
-                                        "MOVRA continues automatically after you approve it.",
-                                )
-                                if (s.link.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(20.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = Color(0xFF0E0E13).copy(alpha = 0.72f),
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        border = BorderStroke(Dp.Hairline, Color.White.copy(alpha = 0.14f)),
-                                    ) {
-                                        Text(
-                                            text = s.link,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(20.dp))
-                                    MovraButton(
-                                        text = "Open confirmation link",
-                                        onClick = {
-                                            try {
-                                                context.startActivity(
-                                                    android.content.Intent(
-                                                        android.content.Intent.ACTION_VIEW,
-                                                        android.net.Uri.parse(s.link)
-                                                    )
-                                                )
-                                            } catch (e: Exception) {
-                                                // No activity can handle the link; the text above remains copyable.
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                                AuthError(error)
-                                Spacer(modifier = Modifier.height(8.dp))
-                                AuthLinks { AuthLink("Start over") { submit { viewModel.restartSignIn() } } }
-                            }
-
-                            is AuthUiState.Unsupported -> {
-                                AuthStepHeader(
-                                    title = "Can't sign in here",
-                                    intro = s.message,
-                                )
-                                AuthError(error)
-                                Spacer(modifier = Modifier.height(8.dp))
-                                AuthLinks { AuthLink("Start over") { submit { viewModel.restartSignIn() } } }
-                            }
-
-                            is AuthUiState.Fatal -> {
-                                AuthStepHeader(
-                                    title = "Couldn't start",
-                                    intro = "MOVRA could not start. Check your connection and Telegram API setup, then try again.",
-                                )
+                        is AuthUiState.EnterPassword -> {
+                            var password by remember { mutableStateOf("") }
+                            val canSubmit = password.isNotEmpty()
+                            val unlock = { if (canSubmit) submit { viewModel.submitPassword(password) } }
+                            AuthStepHeader(
+                                title = "Two-step password",
+                                intro = "Two-step verification is on. Enter your Telegram password to continue.",
+                            )
+                            if (!s.hint.isNullOrBlank()) {
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
-                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                    border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.error.copy(alpha = 0.32f)),
+                                    shape = XFieldShape,
+                                    color = XSurface,
+                                    contentColor = XTextSecondary,
+                                    border = BorderStroke(0.5.dp, XDivider),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        MovraIcon(MovraIcon.Lock, contentDescription = null, size = 18.dp, tint = XTextSecondary)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Hint: ${s.hint}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = XTextSecondary,
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(24.dp))
+                            AuthField(
+                                value = password,
+                                onValueChange = { password = it },
+                                label = "Password",
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done,
+                                onDone = unlock,
+                                isPassword = true,
+                            )
+                            AuthError(error)
+                            Spacer(modifier = Modifier.height(20.dp))
+                            MovraButton(
+                                text = "Unlock",
+                                onClick = unlock,
+                                enabled = canSubmit,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AuthLinks { AuthLink("Start over") { submit { viewModel.restartSignIn() } } }
+                        }
+
+                        is AuthUiState.EnterEmail -> {
+                            var email by remember { mutableStateOf("") }
+                            val canSubmit = email.isNotBlank()
+                            val send = { if (canSubmit) submit { viewModel.submitEmail(email.trim()) } }
+                            AuthStepHeader(
+                                title = "Confirm email",
+                                intro = "Confirm the email address linked to your Telegram account.",
+                            )
+                            Spacer(modifier = Modifier.height(24.dp))
+                            AuthField(
+                                value = email,
+                                onValueChange = { email = it },
+                                label = "Email address",
+                                keyboardType = KeyboardType.Email,
+                                imeAction = ImeAction.Done,
+                                onDone = send,
+                            )
+                            AuthError(error)
+                            Spacer(modifier = Modifier.height(20.dp))
+                            MovraButton(
+                                text = "Send code",
+                                onClick = send,
+                                enabled = canSubmit,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AuthLinks { AuthLink("Start over") { submit { viewModel.restartSignIn() } } }
+                        }
+
+                        is AuthUiState.EnterEmailCode -> {
+                            var code by remember { mutableStateOf("") }
+                            val canSubmit = code.isNotBlank()
+                            val confirm = { if (canSubmit) submit { viewModel.submitEmailCode(code.trim()) } }
+                            AuthStepHeader(
+                                title = "Email verification",
+                                intro = if (s.email.isNotBlank()) "Enter the code sent to ${s.email}."
+                                else "Enter the code sent to your email.",
+                            )
+                            Spacer(modifier = Modifier.height(24.dp))
+                            AuthField(
+                                value = code,
+                                onValueChange = { code = it },
+                                label = "Email code",
+                                keyboardType = KeyboardType.NumberPassword,
+                                imeAction = ImeAction.Done,
+                                onDone = confirm,
+                            )
+                            AuthError(error)
+                            Spacer(modifier = Modifier.height(20.dp))
+                            MovraButton(
+                                text = "Confirm",
+                                onClick = confirm,
+                                enabled = canSubmit,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AuthLinks {
+                                AuthLink("Resend email code", accent = true) { submit { viewModel.resendEmailCode() } }
+                                AuthLink("Start over") { submit { viewModel.restartSignIn() } }
+                            }
+                        }
+
+                        is AuthUiState.Registration -> {
+                            var first by remember { mutableStateOf("") }
+                            var last by remember { mutableStateOf("") }
+                            val canSubmit = first.isNotBlank()
+                            val create = {
+                                if (canSubmit) submit { viewModel.submitRegistration(first.trim(), last.trim()) }
+                            }
+                            AuthStepHeader(
+                                title = "Create account",
+                                intro = "Create your Telegram account. This name is shown to people you message.",
+                            )
+                            Spacer(modifier = Modifier.height(24.dp))
+                            AuthField(
+                                value = first,
+                                onValueChange = { first = it },
+                                label = "First name",
+                                imeAction = ImeAction.Next,
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            AuthField(
+                                value = last,
+                                onValueChange = { last = it },
+                                label = "Last name (optional)",
+                                imeAction = ImeAction.Done,
+                                onDone = create,
+                            )
+                            AuthError(error)
+                            Spacer(modifier = Modifier.height(20.dp))
+                            MovraButton(
+                                text = "Create account",
+                                onClick = create,
+                                enabled = canSubmit,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AuthLinks { AuthLink("Start over") { submit { viewModel.restartSignIn() } } }
+                        }
+
+                        is AuthUiState.UnsupportedOtherDevice -> {
+                            AuthStepHeader(
+                                title = "Confirm on another device",
+                                intro = "Approve this sign-in on a device where Telegram is already open. " +
+                                    "MOVRA continues automatically after you approve it.",
+                            )
+                            if (s.link.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(20.dp))
+                                Surface(
+                                    shape = XFieldShape,
+                                    color = XSurface,
+                                    contentColor = XTextSecondary,
+                                    border = BorderStroke(0.5.dp, XDivider),
                                 ) {
                                     Text(
-                                        text = s.message,
+                                        text = s.link,
                                         style = MaterialTheme.typography.bodySmall,
+                                        color = XTextPrimary,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(horizontal = 14.dp, vertical = 12.dp),
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(20.dp))
-                                AuthLinks { AuthLink("Start over") { submit { viewModel.restartSignIn() } } }
+                                MovraButton(
+                                    text = "Open confirmation link",
+                                    onClick = {
+                                        try {
+                                            context.startActivity(
+                                                android.content.Intent(
+                                                    android.content.Intent.ACTION_VIEW,
+                                                    android.net.Uri.parse(s.link)
+                                                )
+                                            )
+                                        } catch (e: Exception) {
+                                            // No activity can handle the link; the text above remains copyable.
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                             }
+                            AuthError(error)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AuthLinks { AuthLink("Start over") { submit { viewModel.restartSignIn() } } }
+                        }
+
+                        is AuthUiState.Unsupported -> {
+                            AuthStepHeader(
+                                title = "Can't sign in here",
+                                intro = s.message,
+                            )
+                            AuthError(error)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AuthLinks { AuthLink("Start over") { submit { viewModel.restartSignIn() } } }
+                        }
+
+                        is AuthUiState.Fatal -> {
+                            AuthStepHeader(
+                                title = "Couldn't start",
+                                intro = "MOVRA could not start. Check your connection and Telegram API setup, then try again.",
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Surface(
+                                shape = XFieldShape,
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                            ) {
+                                Text(
+                                    text = s.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(20.dp))
+                            AuthLinks { AuthLink("Start over") { submit { viewModel.restartSignIn() } } }
                         }
                     }
                 }
@@ -460,9 +463,9 @@ private fun AuthStepHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
+            color = XTextPrimary,
         )
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         AuthIntro(intro)
     }
 }
@@ -472,7 +475,7 @@ private fun AuthIntro(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = XTextSecondary,
         modifier = Modifier.widthIn(max = 400.dp),
     )
 }
@@ -480,12 +483,12 @@ private fun AuthIntro(text: String) {
 @Composable
 private fun AuthBusy(text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        MovraSpinner(color = MaterialTheme.colorScheme.tertiary, size = 20.dp)
+        MovraSpinner(color = XBlue, size = 20.dp)
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = XTextSecondary,
         )
     }
 }
@@ -506,25 +509,25 @@ private fun AuthField(
         onValueChange = onValueChange,
         label = { Text(label) },
         singleLine = true,
-        shape = RoundedCornerShape(16.dp),
+        shape = XFieldShape,
         textStyle = MaterialTheme.typography.bodyLarge,
         visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = MaterialTheme.colorScheme.onSurface,
-            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            focusedBorderColor = MaterialTheme.colorScheme.tertiary,
-            unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
-            disabledBorderColor = Color.White.copy(alpha = 0.08f),
-            focusedLabelColor = MaterialTheme.colorScheme.tertiary,
-            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            cursorColor = MaterialTheme.colorScheme.tertiary,
-            focusedContainerColor = Color(0xFF0E0E13).copy(alpha = 0.72f),
-            unfocusedContainerColor = Color(0xFF0E0E13).copy(alpha = 0.72f),
-            disabledContainerColor = Color(0xFF0E0E13).copy(alpha = 0.40f),
+            focusedTextColor = XTextPrimary,
+            unfocusedTextColor = XTextPrimary,
+            disabledTextColor = XTextSecondary,
+            focusedBorderColor = XBlue,
+            unfocusedBorderColor = XDivider,
+            disabledBorderColor = XDivider.copy(alpha = 0.5f),
+            focusedLabelColor = XBlue,
+            unfocusedLabelColor = XTextSecondary,
+            disabledLabelColor = XTextSecondary,
+            cursorColor = XBlue,
+            focusedContainerColor = XBlack,
+            unfocusedContainerColor = XBlack,
+            disabledContainerColor = XBlack,
         ),
         modifier = modifier.fillMaxWidth(),
     )
@@ -535,10 +538,10 @@ private fun AuthError(error: String?) {
     if (error == null) return
     Spacer(modifier = Modifier.height(14.dp))
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
+        shape = XFieldShape,
+        color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.error.copy(alpha = 0.32f)),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -564,13 +567,13 @@ private fun AuthLinks(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun AuthLink(label: String, onClick: () -> Unit) {
+private fun AuthLink(label: String, accent: Boolean = false, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
         shape = MaterialTheme.shapes.small,
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
         colors = ButtonDefaults.textButtonColors(
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            contentColor = if (accent) XBlue else XTextSecondary,
         ),
         modifier = Modifier.heightIn(min = 48.dp),
     ) {
