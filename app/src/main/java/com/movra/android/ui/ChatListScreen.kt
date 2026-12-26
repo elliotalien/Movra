@@ -10,7 +10,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,12 +34,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -82,10 +79,14 @@ import coil.imageLoader
 import com.movra.android.domain.ChatListItem
 import com.movra.android.domain.ChatListViewModel
 import com.movra.android.domain.TdImage
+import com.movra.android.ui.components.LiquidGlassBackdrop
+import com.movra.android.ui.components.LiquidGlassOrb
+import com.movra.android.ui.components.LiquidGlassPill
+import com.movra.android.ui.components.LiquidGlassSurface
 import com.movra.android.ui.components.MovraEmptyState
 import com.movra.android.ui.components.MovraErrorBanner
-import com.movra.android.ui.components.MovraIcon
 import com.movra.android.ui.components.MovraFloatingButton
+import com.movra.android.ui.components.MovraIcon
 import com.movra.android.ui.components.MovraWordmark
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -153,9 +154,9 @@ internal fun ChatListContent(
     val density = LocalDensity.current
     val archivePullMaxPx = remember(density) { with(density) { 96.dp.toPx() } }
     val archiveArmPx = archivePullMaxPx * 0.85f
-    val archiveRowHeight = 66.dp
+    val archiveRowHeight = 76.dp
     val archiveRowHeightPx = remember(density) { with(density) { archiveRowHeight.toPx() } }
-    val archiveHintHeight = 56.dp
+    val archiveHintHeight = 60.dp
     val archiveHintHeightPx = remember(density) { with(density) { archiveHintHeight.toPx() } }
     val archivePullEnabled = !showArchived && archivedChats.isNotEmpty()
 
@@ -252,10 +253,8 @@ internal fun ChatListContent(
     LaunchedEffect(nearEnd, visibleChats.size, showArchived) {
         if (nearEnd && !showArchived) onLoadMore()
     }
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+    LiquidGlassBackdrop(
+        modifier = modifier.fillMaxSize()
     ) {
         Column(
             modifier = Modifier
@@ -273,18 +272,12 @@ internal fun ChatListContent(
             }
             HorizontalDivider(
                 thickness = Dp.Hairline,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = headerDividerAlpha),
+                color = Color.White.copy(alpha = 0.08f * headerDividerAlpha),
             )
 
             if (archivePullEnabled && archivePullFraction > 0.001f) {
-                val pullBgColor by animateColorAsState(
-                    targetValue = if (archiveArmed) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.surfaceVariant,
-                    animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
-                    label = "archivePullBg",
-                )
                 val pullContentColor by animateColorAsState(
-                    targetValue = if (archiveArmed) MaterialTheme.colorScheme.onPrimary
+                    targetValue = if (archiveArmed) Color(0xFFFFD6DA)
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
                     label = "archivePullContent",
@@ -294,24 +287,20 @@ internal fun ChatListContent(
                         .fillMaxWidth()
                         .height(with(density) { (archiveHintHeightPx * archivePullFraction).toDp() })
                         .clipToBounds(),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Column(
+                    LiquidGlassPill(
+                        selected = archiveArmed,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(archiveHintHeight)
+                            .padding(horizontal = 20.dp, vertical = 8.dp)
                             .graphicsLayer {
                                 alpha = archivePullFraction.coerceIn(0f, 1f)
-                                translationY = -(1f - archivePullFraction) * archiveHintHeightPx
-                            }
-                            .background(pullBgColor),
+                                translationY = -(1f - archivePullFraction) * archiveHintHeightPx * 0.5f
+                            },
                     ) {
                         Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp),
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
                         ) {
                             MovraIcon(
                                 icon = MovraIcon.Archive,
@@ -326,10 +315,6 @@ internal fun ChatListContent(
                                 color = pullContentColor,
                             )
                         }
-                        HorizontalDivider(
-                            thickness = Dp.Hairline,
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                        )
                     }
                 }
             }
@@ -341,14 +326,17 @@ internal fun ChatListContent(
                         .height(with(density) { (archiveRowHeightPx * archiveRevealFraction).toDp() })
                         .clipToBounds(),
                 ) {
-                    Column(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(archiveRowHeight)
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 10.dp)
                             .graphicsLayer {
                                 alpha = archiveRevealFraction.coerceIn(0f, 1f)
                                 translationY = -(1f - archiveRevealFraction) * archiveRowHeightPx
                             },
+                        contentAlignment = Alignment.Center,
                     ) {
                         ArchivedRow(
                             count = archivedChats.size,
@@ -357,11 +345,6 @@ internal fun ChatListContent(
                                 resetArchivePull()
                                 showArchived = true
                             },
-                        )
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 76.dp, end = 20.dp),
-                            thickness = Dp.Hairline,
-                            color = MaterialTheme.colorScheme.outlineVariant,
                         )
                     }
                 }
@@ -383,46 +366,65 @@ internal fun ChatListContent(
                             modifier = Modifier.align(Alignment.Center),
                         )
                     }
-                    visibleChats.isEmpty() -> ChatListSkeleton()
-                    else -> {
-                        LazyColumn(
-                            state = listState,
+                    visibleChats.isEmpty() -> {
+                        LiquidGlassSurface(
+                            shape = RoundedCornerShape(24.dp),
                             modifier = Modifier
                                 .fillMaxSize()
-                                .nestedScroll(archivePull),
-                            contentPadding = PaddingValues(bottom = 128.dp),
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 16.dp),
                         ) {
-                            if (!showArchived && error != null) {
-                                item(key = "chat-list-error") {
-                                    MovraErrorBanner(
-                                        message = error.orEmpty(),
-                                        onRetry = onRetry,
-                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                                    )
-                                }
-                            }
-                            itemsIndexed(visibleChats, key = { _, chat -> chat.chatId }) { index, chat ->
-                                ChatRow(chat = chat, onClick = { onChatSelected(chat.chatId) })
-                                if (index < visibleChats.lastIndex) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(start = 76.dp, end = 20.dp),
-                                        thickness = Dp.Hairline,
-                                        color = MaterialTheme.colorScheme.outlineVariant,
-                                    )
-                                }
-                            }
-                            if (loadingMore && !showArchived) {
-                                item(key = "chat-list-loading-more") {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 16.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(22.dp),
-                                            strokeWidth = 2.dp,
+                            ChatListSkeleton()
+                        }
+                    }
+                    else -> {
+                        LiquidGlassSurface(
+                            shape = RoundedCornerShape(24.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 16.dp),
+                        ) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(archivePull),
+                                contentPadding = PaddingValues(top = 4.dp, bottom = 112.dp),
+                            ) {
+                                if (!showArchived && error != null) {
+                                    item(key = "chat-list-error") {
+                                        MovraErrorBanner(
+                                            message = error.orEmpty(),
+                                            onRetry = onRetry,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                         )
+                                    }
+                                }
+                                itemsIndexed(visibleChats, key = { _, chat -> chat.chatId }) { index, chat ->
+                                    ChatRow(chat = chat, onClick = { onChatSelected(chat.chatId) })
+                                    if (index < visibleChats.lastIndex) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(start = 74.dp, end = 16.dp),
+                                            thickness = Dp.Hairline,
+                                            color = Color.White.copy(alpha = 0.08f),
+                                        )
+                                    }
+                                }
+                                if (loadingMore && !showArchived) {
+                                    item(key = "chat-list-loading-more") {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 16.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(22.dp),
+                                                strokeWidth = 2.dp,
+                                                color = MaterialTheme.colorScheme.tertiary,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -451,20 +453,21 @@ private fun ChatListTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 8.dp, top = 8.dp),
+            .padding(start = 20.dp, end = 16.dp, top = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MovraWordmark()
         Spacer(modifier = Modifier.weight(1f))
-        IconButton(
+        LiquidGlassOrb(
             onClick = onOpenSettings,
-            modifier = Modifier.size(48.dp),
+            contentDescription = "Settings",
+            size = 48.dp,
         ) {
             MovraIcon(
                 icon = MovraIcon.Settings,
-                contentDescription = "Settings",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                size = 22.dp,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                size = 20.dp,
             )
         }
     }
@@ -475,7 +478,7 @@ private fun ChatListHeader() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 12.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 14.dp),
     ) {
         Text(
             text = "Chats",
@@ -488,22 +491,24 @@ private fun ChatListHeader() {
 @Composable
 private fun ArchivedRow(count: Int, onClick: () -> Unit) {
     val tileShape = RoundedCornerShape(14.dp)
-    Box(modifier = Modifier.padding(horizontal = 8.dp)) {
+    LiquidGlassSurface(
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 66.dp)
-                .clip(MaterialTheme.shapes.medium)
                 .clickable(role = Role.Button, onClickLabel = "Open archived chats", onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(tileShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, tileShape),
+                    .background(Color(0xFF28151B).copy(alpha = 0.85f))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.16f), tileShape),
                 contentAlignment = Alignment.Center,
             ) {
                 MovraIcon(
@@ -520,7 +525,7 @@ private fun ArchivedRow(count: Int, onClick: () -> Unit) {
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "Hidden from main list",
                     style = MaterialTheme.typography.bodyMedium,
@@ -530,16 +535,12 @@ private fun ArchivedRow(count: Int, onClick: () -> Unit) {
                 )
             }
             Spacer(modifier = Modifier.width(10.dp))
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant),
-            ) {
+            LiquidGlassPill(selected = false) {
                 Text(
                     text = count.toString(),
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                 )
             }
             Spacer(modifier = Modifier.width(6.dp))
@@ -558,20 +559,22 @@ private fun ArchivedHeader(onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, end = 20.dp, top = 16.dp, bottom = 12.dp),
+            .padding(start = 16.dp, end = 20.dp, top = 12.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(
+        LiquidGlassOrb(
             onClick = onBack,
-            modifier = Modifier.size(48.dp),
+            contentDescription = "Back",
+            size = 48.dp,
         ) {
             MovraIcon(
                 icon = MovraIcon.Back,
-                contentDescription = "Back",
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.onBackground,
+                size = 20.dp,
             )
         }
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = "Archived",
             style = MaterialTheme.typography.headlineLarge,
@@ -599,77 +602,74 @@ private fun ChatRow(chat: ChatListItem, onClick: () -> Unit) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val avatarFill = remember(chat.chatId, isDark) { editorialAvatarFill(chat.chatId, isDark) }
     val avatarShape = RoundedCornerShape(14.dp)
-    Box(modifier = Modifier.padding(horizontal = 8.dp)) {
-        Row(
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 68.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 68.dp)
-                .clip(MaterialTheme.shapes.medium)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .size(44.dp)
+                .clip(avatarShape)
+                .background(avatarFill),
+            contentAlignment = Alignment.Center,
         ) {
+            if (photoModel != null) {
+                Image(
+                    painter = painter,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            if (!showPhoto) {
+                Text(
+                    text = chat.title.trim().firstOrNull()?.uppercase() ?: "?",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(avatarShape)
-                    .background(avatarFill),
-                contentAlignment = Alignment.Center,
+                    .matchParentSize()
+                    .border(0.75.dp, Color.White.copy(alpha = 0.16f), avatarShape),
+            )
+        }
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (photoModel != null) {
-                    Image(
-                        painter = painter,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                if (!showPhoto) {
-                    Text(
-                        text = chat.title.trim().firstOrNull()?.uppercase() ?: "?",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, avatarShape),
-                )
-            }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = chat.title.ifBlank { "Chat" },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (chat.dateSec > 0) {
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = formatListDate(chat.dateSec),
-                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = chat.preview.ifBlank { "No messages yet" },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = chat.title.ifBlank { "Chat" },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
+                if (chat.dateSec > 0) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = formatListDate(chat.dateSec),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = chat.preview.ifBlank { "No messages yet" },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -700,6 +700,8 @@ private fun ChatListSkeleton() {
         ),
         label = "chatListSkeletonAlpha",
     )
+    val skeletonPrimary = Color.White.copy(alpha = 0.08f)
+    val skeletonSecondary = Color.White.copy(alpha = 0.05f)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -707,41 +709,46 @@ private fun ChatListSkeleton() {
             .graphicsLayer { alpha = pulseAlpha },
     ) {
         repeat(7) {
-            Box(modifier = Modifier.padding(horizontal = 8.dp)) {
-                Row(
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(68.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(68.dp)
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(skeletonPrimary),
+                )
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                            .fillMaxWidth(0.42f)
+                            .height(11.dp)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(skeletonPrimary),
                     )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.42f)
-                                .height(11.dp)
-                                .clip(MaterialTheme.shapes.extraSmall)
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.74f)
-                                .height(9.dp)
-                                .clip(MaterialTheme.shapes.extraSmall)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
-                        )
-                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.74f)
+                            .height(9.dp)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(skeletonSecondary),
+                    )
                 }
+            }
+            if (it < 6) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 74.dp, end = 16.dp),
+                    thickness = Dp.Hairline,
+                    color = Color.White.copy(alpha = 0.06f),
+                )
             }
         }
     }
