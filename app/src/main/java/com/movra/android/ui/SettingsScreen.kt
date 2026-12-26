@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,9 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.movra.android.BuildConfig
 import com.movra.android.R
@@ -70,8 +67,6 @@ private val XTextSecondary = Color(0xFF71767B)
 private val XBlue = Color(0xFF1D9BF0)
 private val XBlueContainer = Color(0xFF0C2B42)
 private val XRed = Color(0xFFF4212E)
-private val XRedContainer = Color(0xFF330C10)
-private val SettingsCardShape = RoundedCornerShape(16.dp)
 private val SettingsDialogShape = RoundedCornerShape(16.dp)
 
 @Composable
@@ -205,155 +200,136 @@ fun SettingsScreen(
                 contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp),
             ) {
                 item(key = "section-about") {
-                    SectionLabel("About")
-                    SettingsCard {
-                        MovraAboutRow(versionName = BuildConfig.VERSION_NAME)
-                    }
+                    MovraAboutRow(versionName = BuildConfig.VERSION_NAME)
+                    SectionBreak()
                 }
 
                 item(key = "section-storage") {
                     SectionLabel("Storage & cache")
-                    SettingsCard {
-                        StorageOverview(cacheStats)
-                        CardDivider(insetStart = 16.dp)
-                        StorageDetailRow(
-                            icon = MovraIcon.Image,
-                            dotColor = XBlue,
-                            title = "Images",
-                            bytes = cacheStats.imageBytes,
-                        )
-                        StorageDetailRow(
-                            icon = MovraIcon.Video,
-                            dotColor = XTextPrimary,
-                            title = "Videos",
-                            bytes = cacheStats.videoBytes,
-                        )
-                        StorageDetailRow(
-                            icon = MovraIcon.File,
-                            dotColor = XTextSecondary,
-                            title = "Documents & previews",
-                            bytes = cacheStats.documentBytes,
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        CardDivider(insetStart = 16.dp)
-                        SettingsActionRow(
-                            icon = MovraIcon.Settings,
-                            title = "Maximum cache size",
-                            subtitle = "Oldest unused items are removed first. Downloads are never touched.",
-                            trailing = cacheSizeLabel(cacheStats.limitBytes),
-                            onClick = { showLimitPicker = true },
-                        )
-                        CardDivider()
-                        InfoRow(
-                            icon = MovraIcon.Check,
-                            title = "Automatic cleanup",
-                            subtitle = "On · runs in the background and when the limit is reached",
-                        )
-                        CardDivider()
-                        SettingsActionRow(
-                            icon = MovraIcon.Download,
-                            title = "Clear cache",
-                            subtitle = if (cacheStats.totalBytes > 0L) {
-                                "${MediaMapper.formatBytes(cacheStats.totalBytes)} of temporary data. Downloaded files are kept."
-                            } else {
-                                "Temporary data only. Downloaded files are kept."
-                            },
-                            tabularSubtitle = true,
-                            onClick = { showClearConfirm = true },
-                        )
-                    }
+                    StorageOverview(cacheStats)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    StorageDetailRow(
+                        icon = MovraIcon.Image,
+                        dotColor = XBlue,
+                        title = "Images",
+                        bytes = cacheStats.imageBytes,
+                    )
+                    StorageDetailRow(
+                        icon = MovraIcon.Video,
+                        dotColor = XTextPrimary,
+                        title = "Videos",
+                        bytes = cacheStats.videoBytes,
+                    )
+                    StorageDetailRow(
+                        icon = MovraIcon.File,
+                        dotColor = XTextSecondary,
+                        title = "Documents & previews",
+                        bytes = cacheStats.documentBytes,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SettingsActionRow(
+                        icon = MovraIcon.Settings,
+                        title = "Maximum cache size",
+                        subtitle = "Oldest unused items are removed first. Downloads are never touched.",
+                        trailing = cacheSizeLabel(cacheStats.limitBytes),
+                        onClick = { showLimitPicker = true },
+                    )
+                    InfoRow(
+                        icon = MovraIcon.Check,
+                        title = "Automatic cleanup",
+                        subtitle = "On · runs in the background and when the limit is reached",
+                    )
+                    SettingsActionRow(
+                        icon = MovraIcon.Download,
+                        title = "Clear cache",
+                        subtitle = if (cacheStats.totalBytes > 0L) {
+                            "${MediaMapper.formatBytes(cacheStats.totalBytes)} of temporary data. Downloaded files are kept."
+                        } else {
+                            "Temporary data only. Downloaded files are kept."
+                        },
+                        tabularSubtitle = true,
+                        onClick = { showClearConfirm = true },
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SectionBreak()
                 }
 
                 item(key = "section-playback") {
                     SectionLabel("Playback")
-                    SettingsCard {
-                        SettingsActionRow(
-                            icon = MovraIcon.Video,
-                            title = "Playback speed",
-                            subtitle = "Default speed when playing videos.",
-                            trailing = formatPlaybackSpeed(playbackSpeed),
-                            onClick = { showSpeedPicker = true },
-                        )
-                    }
+                    SettingsActionRow(
+                        icon = MovraIcon.Video,
+                        title = "Playback speed",
+                        subtitle = "Default speed when playing videos.",
+                        trailing = formatPlaybackSpeed(playbackSpeed),
+                        onClick = { showSpeedPicker = true },
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SectionBreak()
                 }
 
                 item(key = "section-chats") {
                     SectionLabel("Chats")
-                    SettingsCard {
-                        SettingsSwitchRow(
-                            icon = MovraIcon.Chat,
-                            title = "Hide text messages",
-                            subtitle = if (hideTextMessages) {
-                                "Only photos, videos, documents and audio are shown."
-                            } else {
-                                "Show only media messages in chats and hide text."
-                            },
-                            checked = hideTextMessages,
-                            onToggle = onToggleHideTextMessages,
-                        )
-                    }
+                    SettingsSwitchRow(
+                        icon = MovraIcon.Chat,
+                        title = "Hide text messages",
+                        subtitle = if (hideTextMessages) {
+                            "Only photos, videos, documents and audio are shown."
+                        } else {
+                            "Show only media messages in chats and hide text."
+                        },
+                        checked = hideTextMessages,
+                        onToggle = onToggleHideTextMessages,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SectionBreak()
                 }
 
                 item(key = "section-account") {
                     SectionLabel("Account")
-                    SettingsCard {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 64.dp)
-                                .clickable(role = Role.Button, onClick = onLogout)
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(XRedContainer)
-                                    .border(
-                                        width = 0.5.dp,
-                                        color = XRed.copy(alpha = 0.28f),
-                                        shape = RoundedCornerShape(10.dp),
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                MovraIcon(
-                                    icon = MovraIcon.LogOut,
-                                    contentDescription = null,
-                                    size = 20.dp,
-                                    tint = XRed,
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Sign out",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = XRed,
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "Log out of your Telegram account.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = XTextSecondary,
-                                )
-                            }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 60.dp)
+                            .clickable(role = Role.Button, onClick = onLogout)
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MovraIcon(
+                            icon = MovraIcon.LogOut,
+                            contentDescription = null,
+                            size = 22.dp,
+                            tint = XRed,
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Sign out",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = XRed,
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Log out of your Telegram account.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = XTextSecondary,
+                            )
                         }
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SectionBreak()
                 }
 
                 item(key = "section-update") {
                     SectionLabel("App update")
-                    SettingsCard {
-                        AppUpdateSection(
-                            state = updateState,
-                            currentVersion = BuildConfig.VERSION_NAME,
-                            onCheck = onCheckUpdate,
-                            onDownload = onDownloadUpdate,
-                            onRetry = onRetryUpdate,
-                            inCard = true,
-                        )
-                    }
+                    AppUpdateSection(
+                        state = updateState,
+                        currentVersion = BuildConfig.VERSION_NAME,
+                        onCheck = onCheckUpdate,
+                        onDownload = onDownloadUpdate,
+                        onRetry = onRetryUpdate,
+                        inCard = true,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
                 }
             }
         }
@@ -361,28 +337,9 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsCard(
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(SettingsCardShape)
-            .background(XSurface)
-            .border(
-                width = 0.5.dp,
-                color = XDivider,
-                shape = SettingsCardShape,
-            ),
-        content = content,
-    )
-}
-
-@Composable
-private fun CardDivider(insetStart: Dp = 70.dp) {
+private fun SectionBreak() {
     HorizontalDivider(
-        modifier = Modifier.padding(start = insetStart, end = 16.dp),
+        modifier = Modifier.fillMaxWidth(),
         thickness = 0.5.dp,
         color = XDivider,
     )
@@ -473,7 +430,7 @@ private fun StorageOverview(stats: CacheStats) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
     ) {
         Row(
             verticalAlignment = Alignment.Bottom,
@@ -593,8 +550,8 @@ private fun StorageDetailRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 42.dp)
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .heightIn(min = 38.dp)
+            .padding(horizontal = 20.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -603,18 +560,18 @@ private fun StorageDetailRow(
                 .clip(CircleShape)
                 .background(dotColor),
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         MovraIcon(
             icon = icon,
             contentDescription = null,
-            size = 16.dp,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            size = 18.dp,
+            tint = XTextSecondary,
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = XTextSecondary,
             modifier = Modifier.weight(1f),
         )
         Text(
@@ -622,7 +579,7 @@ private fun StorageDetailRow(
             style = MaterialTheme.typography.labelLarge.copy(
                 fontFeatureSettings = "tnum",
             ),
-            color = MaterialTheme.colorScheme.onBackground,
+            color = XTextPrimary,
         )
     }
 }
@@ -639,18 +596,23 @@ private fun SettingsActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            .heightIn(min = 60.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconWell(icon = icon)
-        Spacer(modifier = Modifier.width(14.dp))
+        MovraIcon(
+            icon = icon,
+            contentDescription = null,
+            size = 22.dp,
+            tint = XTextSecondary,
+        )
+        Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = XTextPrimary,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
@@ -660,7 +622,7 @@ private fun SettingsActionRow(
                 } else {
                     MaterialTheme.typography.bodySmall
                 },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = XTextSecondary,
             )
         }
         if (trailing != null) {
@@ -670,14 +632,14 @@ private fun SettingsActionRow(
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontFeatureSettings = "tnum",
                 ),
-                color = MaterialTheme.colorScheme.onBackground,
+                color = XTextPrimary,
             )
             Spacer(modifier = Modifier.width(4.dp))
             MovraIcon(
                 icon = MovraIcon.ChevronRight,
                 contentDescription = null,
                 size = 18.dp,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = XTextSecondary,
             )
         }
     }
@@ -694,28 +656,33 @@ private fun SettingsSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            .heightIn(min = 60.dp)
             .toggleable(
                 value = checked,
                 role = Role.Switch,
                 onValueChange = { onToggle() },
             )
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconWell(icon = icon)
-        Spacer(modifier = Modifier.width(14.dp))
+        MovraIcon(
+            icon = icon,
+            contentDescription = null,
+            size = 22.dp,
+            tint = XTextSecondary,
+        )
+        Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = XTextPrimary,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = XTextSecondary,
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
@@ -730,29 +697,6 @@ private fun SettingsSwitchRow(
                 uncheckedTrackColor = XWell,
                 uncheckedBorderColor = XDivider,
             ),
-        )
-    }
-}
-
-@Composable
-private fun IconWell(icon: MovraIcon) {
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(XWell)
-            .border(
-                width = 0.5.dp,
-                color = XDivider,
-                shape = RoundedCornerShape(10.dp),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        MovraIcon(
-            icon = icon,
-            contentDescription = null,
-            size = 20.dp,
-            tint = XTextPrimary,
         )
     }
 }
@@ -788,11 +732,10 @@ private fun SettingsTopBar(onBack: () -> Unit) {
 @Composable
 private fun SectionLabel(text: String) {
     Text(
-        text = text.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        letterSpacing = 1.4.sp,
-        color = XTextSecondary,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        color = XTextPrimary,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp),
     )
 }
 
@@ -806,17 +749,22 @@ private fun InfoRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconWell(icon = icon)
-        Spacer(modifier = Modifier.width(14.dp))
+        MovraIcon(
+            icon = icon,
+            contentDescription = null,
+            size = 22.dp,
+            tint = XTextSecondary,
+        )
+        Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = XTextPrimary,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
@@ -826,7 +774,7 @@ private fun InfoRow(
                 } else {
                     MaterialTheme.typography.bodySmall
                 },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = XTextSecondary,
             )
         }
     }
@@ -888,7 +836,7 @@ private fun MovraAboutRow(versionName: String) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -910,7 +858,7 @@ private fun MovraAboutRow(versionName: String) {
                 modifier = Modifier.size(64.dp),
             )
         }
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "MOVRA",
