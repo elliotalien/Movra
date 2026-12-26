@@ -49,9 +49,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.movra.android.BuildConfig
 import com.movra.android.R
+import com.movra.android.data.AutoDownloadPrefs
 import com.movra.android.domain.AppUpdateState
 import com.movra.android.domain.CachePolicy
 import com.movra.android.domain.CacheStats
+import com.movra.android.domain.ChatListItem
 import com.movra.android.domain.MediaMapper
 import com.movra.android.ui.components.MovraIcon
 
@@ -79,11 +81,89 @@ fun SettingsScreen(
     onClearCache: () -> Unit = {},
     hideTextMessages: Boolean = false,
     onToggleHideTextMessages: () -> Unit = {},
+    autoDownloadPrefs: AutoDownloadPrefs = AutoDownloadPrefs(),
+    availableChannels: List<ChatListItem> = emptyList(),
+    onToggleAutoDownloadChat: (Long) -> Unit = {},
+    onToggleAutoDownloadDms: () -> Unit = {},
+    onToggleAutoDownloadPhotos: () -> Unit = {},
+    onToggleAutoDownloadVideos: () -> Unit = {},
+    onToggleAutoDownloadAudio: () -> Unit = {},
+    onToggleAutoDownloadFiles: () -> Unit = {},
+    onClearAutoDownloadChats: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onBack() }
     var showClearConfirm by remember { mutableStateOf(false) }
     var showLimitPicker by remember { mutableStateOf(false) }
+    var showChannelPicker by remember { mutableStateOf(false) }
+
+    if (showChannelPicker) {
+        SettingsDialog(
+            onDismissRequest = { showChannelPicker = false },
+            title = "Channels & groups",
+            dismissLabel = "Done",
+            onDismiss = { showChannelPicker = false },
+        ) {
+            if (availableChannels.isEmpty()) {
+                Text(
+                    text = "No channels or groups loaded yet. Open the Chats tab to load them.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = XTextSecondary,
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
+                ) {
+                    items(availableChannels.size) { index ->
+                        val chat = availableChannels[index]
+                        val enabled = chat.chatId in autoDownloadPrefs.enabledChatIds
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .clickable(role = Role.Checkbox) {
+                                    onToggleAutoDownloadChat(chat.chatId)
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = chat.title.ifBlank { "Chat" },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = XTextPrimary,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (enabled) XBlue else Color.Transparent)
+                                    .border(
+                                        width = 1.5.dp,
+                                        color = if (enabled) XBlue else XTextSecondary,
+                                        shape = RoundedCornerShape(6.dp),
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (enabled) {
+                                    MovraIcon(
+                                        icon = MovraIcon.Check,
+                                        contentDescription = "Selected",
+                                        size = 14.dp,
+                                        tint = Color.White,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     if (showClearConfirm) {
         SettingsDialog(
@@ -228,6 +308,70 @@ fun SettingsScreen(
                         checked = hideTextMessages,
                         onToggle = onToggleHideTextMessages,
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                item(key = "section-auto-download") {
+                    SectionLabel("Auto-download")
+                    SettingsSwitchRow(
+                        icon = MovraIcon.Chat,
+                        title = "Direct messages (DMs)",
+                        subtitle = if (autoDownloadPrefs.autoDownloadDms) {
+                            "On by default · new media in DMs downloads automatically."
+                        } else {
+                            "Off · DMs require manual selection."
+                        },
+                        checked = autoDownloadPrefs.autoDownloadDms,
+                        onToggle = onToggleAutoDownloadDms,
+                    )
+                    val selectedCount = autoDownloadPrefs.enabledChatIds.size
+                    SettingsActionRow(
+                        icon = MovraIcon.Download,
+                        title = "Channels & groups",
+                        subtitle = when (selectedCount) {
+                            0 -> "Tap to select channels or groups for auto-download."
+                            1 -> "1 channel or group selected · tap to manage."
+                            else -> "$selectedCount channels & groups selected · tap to manage."
+                        },
+                        trailing = if (selectedCount > 0) selectedCount.toString() else "Add",
+                        onClick = { showChannelPicker = true },
+                    )
+                    SettingsSwitchRow(
+                        icon = MovraIcon.Image,
+                        title = "Photos & GIFs",
+                        subtitle = "Automatically save new photos and GIFs in selected chats.",
+                        checked = autoDownloadPrefs.photos,
+                        onToggle = onToggleAutoDownloadPhotos,
+                    )
+                    SettingsSwitchRow(
+                        icon = MovraIcon.Video,
+                        title = "Videos",
+                        subtitle = "Automatically save new videos in selected chats.",
+                        checked = autoDownloadPrefs.videos,
+                        onToggle = onToggleAutoDownloadVideos,
+                    )
+                    SettingsSwitchRow(
+                        icon = MovraIcon.Music,
+                        title = "Audio & voice",
+                        subtitle = "Automatically save new audio and voice notes in selected chats.",
+                        checked = autoDownloadPrefs.audio,
+                        onToggle = onToggleAutoDownloadAudio,
+                    )
+                    SettingsSwitchRow(
+                        icon = MovraIcon.File,
+                        title = "Files",
+                        subtitle = "Automatically save new documents in selected chats.",
+                        checked = autoDownloadPrefs.files,
+                        onToggle = onToggleAutoDownloadFiles,
+                    )
+                    if (selectedCount > 0) {
+                        SettingsActionRow(
+                            icon = MovraIcon.Close,
+                            title = "Turn off auto-download for all chats",
+                            subtitle = "Stops auto-downloading new media from all selected chats.",
+                            onClick = onClearAutoDownloadChats,
+                        )
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 

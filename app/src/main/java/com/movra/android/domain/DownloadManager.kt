@@ -30,7 +30,9 @@ data class DownloadState(
      * download runs TDLib reports a temp file with missing parts, which no
      * player or decoder can open, so that path is never published.
      */
-    val localPath: String? = null
+    val localPath: String? = null,
+    val displayName: String = "",
+    val startedAtEpochMs: Long = 0L,
 )
 
 data class DownloadRecord(
@@ -209,7 +211,14 @@ class DownloadManager(
         }
         val job = Job(chatId, messageId, fileId, displayName, mimeType, kind)
         jobs[fileId] = job
-        setState(DownloadState(fileId, DownloadStatus.QUEUED))
+        setState(
+            DownloadState(
+                fileId = fileId,
+                status = DownloadStatus.QUEUED,
+                displayName = displayName,
+                startedAtEpochMs = System.currentTimeMillis(),
+            )
+        )
         queue.addLast(fileId)
         persistPending()
         pump()
@@ -334,7 +343,16 @@ class DownloadManager(
             val job = jobs[fileId] ?: continue
             if (_states.value[fileId]?.status != DownloadStatus.QUEUED) continue
             active.add(fileId)
-            setState(DownloadState(fileId, DownloadStatus.DOWNLOADING))
+            val prev = _states.value[fileId]
+            setState(
+                DownloadState(
+                    fileId = fileId,
+                    status = DownloadStatus.DOWNLOADING,
+                    displayName = job.displayName,
+                    startedAtEpochMs = prev?.startedAtEpochMs?.takeIf { it > 0L }
+                        ?: System.currentTimeMillis(),
+                )
+            )
             scope.launch {
                 try {
                     val file = client.send<TdApi.File>(

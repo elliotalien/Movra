@@ -53,7 +53,6 @@ private val XUpdDivider = Color(0xFF2F3336)
 private val XUpdTextPrimary = Color(0xFFE7E9EA)
 private val XUpdTextSecondary = Color(0xFF71767B)
 private val XUpdBlue = Color(0xFF1D9BF0)
-private val XUpdGreen = Color(0xFF00BA7C)
 private val XUpdRed = Color(0xFFF4212E)
 private val UpdateCardShape = RoundedCornerShape(16.dp)
 
@@ -207,40 +206,23 @@ internal fun AppUpdateBanner(
                 .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val isDone = state is AppUpdateState.Ready || state is AppUpdateState.UpToDate
-            val isDownloading = state is AppUpdateState.Downloading
-            val wellBg = when {
-                isDone -> XUpdGreen.copy(alpha = 0.14f)
-                isDownloading -> XUpdBlue.copy(alpha = 0.14f)
-                else -> XUpdWell
-            }
-            val wellBorder = when {
-                isDone -> XUpdGreen.copy(alpha = 0.35f)
-                isDownloading -> XUpdBlue.copy(alpha = 0.35f)
-                else -> XUpdDivider
-            }
-            val iconTint = when {
-                isDone -> XUpdGreen
-                isDownloading -> XUpdBlue
-                else -> XUpdTextPrimary
-            }
             Box(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(wellBg)
+                    .background(XUpdWell)
                     .border(
                         width = 0.5.dp,
-                        color = wellBorder,
+                        color = XUpdDivider,
                         shape = RoundedCornerShape(10.dp),
                     ),
                 contentAlignment = Alignment.Center,
             ) {
                 MovraIcon(
-                    icon = if (isDone) MovraIcon.Check else MovraIcon.Download,
+                    icon = MovraIcon.Download,
                     contentDescription = null,
                     size = 20.dp,
-                    tint = iconTint,
+                    tint = XUpdTextPrimary,
                 )
             }
             Spacer(modifier = Modifier.width(14.dp))

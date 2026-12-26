@@ -122,6 +122,7 @@ internal fun VideoPlayerScreen(
     var videoAspect by remember(request) { mutableStateOf<Float?>(null) }
     var showLoading by remember(request) { mutableStateOf(false) }
     var buffering by remember(request) { mutableStateOf(true) }
+    var isMuted by remember(request) { mutableStateOf(true) }
     var retryToken by remember(request) { mutableIntStateOf(0) }
     val cacheKey = remember(request) { request.stableCacheKey("video") }
     val streaming = request.savedUri == null
@@ -166,6 +167,7 @@ internal fun VideoPlayerScreen(
                 }
             }
             prepare()
+            volume = if (isMuted) 0f else 1f
             playWhenReady = true
         }
     }
@@ -247,6 +249,10 @@ internal fun VideoPlayerScreen(
             }
             delay(250)
         }
+    }
+
+    LaunchedEffect(player, isMuted) {
+        player.volume = if (isMuted) 0f else 1f
     }
 
     LaunchedEffect(controlsVisible, playing, prepared, seeking) {
@@ -517,6 +523,27 @@ internal fun VideoPlayerScreen(
                                     } else {
                                         Modifier
                                     },
+                                    size = 22.dp,
+                                    tint = Color.White,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .clickable(
+                                        role = Role.Button,
+                                        onClickLabel = if (isMuted) "Unmute" else "Mute",
+                                    ) {
+                                        isMuted = !isMuted
+                                        controlsVisible = true
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                MovraIcon(
+                                    icon = if (isMuted) MovraIcon.VolumeOff else MovraIcon.VolumeOn,
+                                    contentDescription = if (isMuted) "Unmute" else "Mute",
                                     size = 22.dp,
                                     tint = Color.White,
                                 )

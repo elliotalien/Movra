@@ -13,6 +13,7 @@ import android.net.Uri
  */
 internal fun openSavedMedia(context: Context, uriString: String, mimeType: String): Boolean {
     val uri = Uri.parse(uriString)
+    if (!uri.scheme.equals("content", ignoreCase = true)) return false
     val baseFlags = if (context is Activity) 0 else Intent.FLAG_ACTIVITY_NEW_TASK
     val viewIntent = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(uri, mimeType)

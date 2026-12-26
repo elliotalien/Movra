@@ -24,7 +24,8 @@ import kotlin.math.sin
 /** Authored line icons. One 24-unit grid, one 2dp round-cap stroke. */
 enum class MovraIcon {
     Back, Download, Check, Close, LogOut, Retry, File, Image, Video, Mic, Music,
-    Alert, ChevronRight, Lock, Mail, Chat, Play, Pause, Settings, Delete, Archive
+    Alert, ChevronRight, Lock, Mail, Chat, Play, Pause, Settings, Delete, Archive,
+    VolumeOn, VolumeOff
 }
 
 @Composable
@@ -211,6 +212,50 @@ fun MovraIcon(
                     gear.close()
                     drawPath(gear, tint, style = stroke)
                     circle(12f, 12f, 3.1f)
+                }
+                MovraIcon.VolumeOn -> {
+                    val speaker = Path().apply {
+                        moveTo(11f * unit, 5f * unit)
+                        lineTo(6f * unit, 9f * unit)
+                        lineTo(3f * unit, 9f * unit)
+                        lineTo(3f * unit, 15f * unit)
+                        lineTo(6f * unit, 15f * unit)
+                        lineTo(11f * unit, 19f * unit)
+                        close()
+                    }
+                    drawPath(speaker, tint, style = stroke)
+                    drawArc(
+                        color = tint,
+                        startAngle = -50f,
+                        sweepAngle = 100f,
+                        useCenter = false,
+                        topLeft = p(11.5f, 8.5f),
+                        size = Size(6.5f * unit, 7f * unit),
+                        style = stroke,
+                    )
+                    drawArc(
+                        color = tint,
+                        startAngle = -50f,
+                        sweepAngle = 100f,
+                        useCenter = false,
+                        topLeft = p(12.5f, 5.5f),
+                        size = Size(9.5f * unit, 13f * unit),
+                        style = stroke,
+                    )
+                }
+                MovraIcon.VolumeOff -> {
+                    val speaker = Path().apply {
+                        moveTo(11f * unit, 5f * unit)
+                        lineTo(6f * unit, 9f * unit)
+                        lineTo(3f * unit, 9f * unit)
+                        lineTo(3f * unit, 15f * unit)
+                        lineTo(6f * unit, 15f * unit)
+                        lineTo(11f * unit, 19f * unit)
+                        close()
+                    }
+                    drawPath(speaker, tint, style = stroke)
+                    line(16f, 9f, 21f, 15f)
+                    line(21f, 9f, 16f, 15f)
                 }
             }
         }

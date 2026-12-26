@@ -22,7 +22,12 @@ import java.io.OutputStream
 class ChatViewModelTest {
 
     /** Serves a chat of message ids 1..[total] in pages capped at [pageCap]. */
-    private class HistoryClient(scope: CoroutineScope, val total: Long, val pageCap: Int) :
+    private class HistoryClient(
+        scope: CoroutineScope,
+        val total: Long,
+        val pageCap: Int,
+        val counts: Map<Class<out TdApi.SearchMessagesFilter>, Int> = emptyMap(),
+    ) :
         TdClient(TdNative { _, r -> r(TdApi.Ok()) }, scope) {
         val historyQueries = mutableListOf<TdApi.GetChatHistory>()
         val posted = mutableListOf<TdApi.Object>()
@@ -31,14 +36,18 @@ class ChatViewModelTest {
             posted += query
         }
 
+        @Suppress("UNCHECKED_CAST")
         override suspend fun <T : TdApi.Object> send(query: TdApi.Object): T {
+            if (query is TdApi.GetChatMessageCount) {
+                val count = query.filter?.let { counts[it.javaClass] } ?: 0
+                return TdApi.Count(count) as T
+            }
             val q = query as TdApi.GetChatHistory
             historyQueries += q
             // TDLib includes from_message_id itself only when offset < 0; it is
             // exclusive here, matching offset = 0. Newest first.
             val newest = if (q.fromMessageId == 0L) total else q.fromMessageId - 1
             val ids = (newest downTo 1L).take(minOf(q.limit, pageCap))
-            @Suppress("UNCHECKED_CAST")
             return TdApi.Messages(ids.size, ids.map { msg(it) }.toTypedArray<TdApi.Message?>()) as T
         }
 
@@ -121,6 +130,32 @@ class ChatViewModelTest {
             )
         )
         assertEquals("edited", vm.messages.value.last().text)
+    }
+
+    @Test
+    fun initialLoadFetchesServerMediaCounts() = runTest {
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val client = HistoryClient(
+            scope,
+            total = 5,
+            pageCap = 50,
+            counts = mapOf(
+                TdApi.SearchMessagesFilterPhoto::class.java to 120,
+                TdApi.SearchMessagesFilterVideo::class.java to 34,
+                TdApi.SearchMessagesFilterAudio::class.java to 7,
+                TdApi.SearchMessagesFilterVoiceNote::class.java to 13,
+                TdApi.SearchMessagesFilterDocument::class.java to 19,
+            ),
+        )
+        val vm = viewModel(client, scope)
+
+        vm.loadInitial()
+
+        assertEquals(
+            ChatMediaCounts(photos = 120, videos = 34, audio = 20, files = 19),
+            vm.mediaCounts.value,
+        )
+        assertEquals(193, vm.mediaCounts.value?.total)
     }
 
     private companion object {

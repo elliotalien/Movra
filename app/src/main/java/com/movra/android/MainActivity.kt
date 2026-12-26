@@ -35,12 +35,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.movra.android.data.AutoDownloadSettingsStore
 import com.movra.android.data.DisplaySettingsStore
 import com.movra.android.data.DownloadHistoryStore
 import com.movra.android.data.PendingJobsStore
 import com.movra.android.domain.AppUpdateViewModel
 import com.movra.android.domain.AuthUiState
 import com.movra.android.domain.AuthViewModel
+import com.movra.android.domain.AutoDownloader
 import com.movra.android.domain.ChatListViewModel
 import com.movra.android.domain.ChatViewModel
 import com.movra.android.domain.DownloadManager
@@ -49,6 +51,8 @@ import com.movra.android.domain.DownloadStatus
 import com.movra.android.domain.MediaCache
 import com.movra.android.domain.MediaRuntime
 import com.movra.android.domain.MediaStoreSaver
+import com.movra.android.domain.ZipExportManager
+import com.movra.android.domain.ZipExportState
 import com.movra.android.td.MissingApiCredentialsException
 import com.movra.android.td.TdClient
 import com.movra.android.td.TdConfigFactory
@@ -84,6 +88,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val displaySettings = remember { DisplaySettingsStore(this@MainActivity, tdScope) }
+            val autoDownloadSettings = remember { AutoDownloadSettingsStore(this@MainActivity, tdScope) }
             MovraTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -134,6 +139,7 @@ class MainActivity : ComponentActivity() {
                         val mediaSaver = remember { MediaStoreSaver.create(this@MainActivity) }
                         val historyStore = remember { DownloadHistoryStore(this@MainActivity, tdScope) }
                         val hideTextMessages by displaySettings.hideTextMessages.collectAsState()
+                        val autoDownloadPrefs by autoDownloadSettings.prefs.collectAsState()
                         val chats by chatListViewModel.chats.collectAsState()
                         val pendingStore = remember { PendingJobsStore(this@MainActivity, tdScope) }
                         val app = application as MovraApplication
@@ -157,6 +163,12 @@ class MainActivity : ComponentActivity() {
                                 scope = tdScope,
                                 pendingStore = pendingStore,
                                 savedUriFor = savedUriLookup,
+                            )
+                        }
+                        val zipExportManager = remember(client) {
+                            ZipExportManager(
+                                client = client,
+                                scope = tdScope,
                             )
                         }
                         DisposableEffect(client, downloadManager, mediaCache) {
@@ -197,10 +209,24 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                        LaunchedEffect(zipExportManager) {
+                            zipExportManager.completions.collect { record ->
+                                if (historyStore.add(record)) {
+                                    notifier.notifyCompleted(record)
+                                }
+                            }
+                        }
                         LaunchedEffect(downloadManager) {
                             downloadManager.failures.collect { failure ->
                                 notifier.notifyFailed(failure.fileId, failure.name, failure.error)
                             }
+                        }
+                        LaunchedEffect(client, downloadManager, autoDownloadSettings) {
+                            AutoDownloader(
+                                client = client,
+                                downloadManager = downloadManager,
+                                prefs = autoDownloadSettings.prefs,
+                            ).observe()
                         }
                         LaunchedEffect(authState) {
                             if (!restoredPending) {
@@ -248,11 +274,24 @@ class MainActivity : ComponentActivity() {
                             when (target) {
                                 MovraScreen.Downloads -> {
                                     val downloadStates by downloadManager.states.collectAsState()
-                                    val activeDownloadCount = remember(downloadStates) {
-                                        downloadStates.values.count {
-                                            it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.DOWNLOADING
-                                        }
+                                    val zipStates by zipExportManager.states.collectAsState()
+                                    val zipMeta by zipExportManager.meta.collectAsState()
+                                    val activeDownloads = remember(downloadStates) {
+                                        downloadStates.values
+                                            .filter {
+                                                it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.DOWNLOADING
+                                            }
+                                            .sortedBy { it.startedAtEpochMs }
                                     }
+                                    val activeZipExports = remember(zipStates, zipMeta) {
+                                        zipStates.entries
+                                            .filter { (_, state) ->
+                                                state is ZipExportState.Scanning || state is ZipExportState.Running
+                                            }
+                                            .map { (chatId, state) -> zipMeta[chatId] to state }
+                                            .sortedBy { (meta, _) -> meta?.startedAtEpochMs ?: 0L }
+                                    }
+                                    val activeDownloadCount = activeDownloads.size + activeZipExports.size
                                     DownloadsScreen(
                                         store = historyStore,
                                         onBack = { showDownloads = false },
@@ -261,7 +300,14 @@ class MainActivity : ComponentActivity() {
                                             showSettings = true
                                         },
                                         activeDownloadCount = activeDownloadCount,
-                                        onCancelAllDownloads = { downloadManager.cancelAll() },
+                                        activeDownloads = activeDownloads,
+                                        activeZipExports = activeZipExports,
+                                        onCancelDownload = { fileId -> downloadManager.cancel(fileId) },
+                                        onCancelZipExport = { chatId -> zipExportManager.cancel(chatId) },
+                                        onCancelAllDownloads = {
+                                            downloadManager.cancelAll()
+                                            zipExportManager.cancelAll()
+                                        },
                                     )
                                 }
                                 MovraScreen.Settings -> SettingsScreen(
@@ -278,6 +324,45 @@ class MainActivity : ComponentActivity() {
                                     onToggleHideTextMessages = {
                                         composeScope.launch {
                                             displaySettings.setHideTextMessages(!hideTextMessages)
+                                        }
+                                    },
+                                    autoDownloadPrefs = autoDownloadPrefs,
+                                    availableChannels = remember(chats) {
+                                        chats.filter { it.chatId < 0L }
+                                    },
+                                    onToggleAutoDownloadChat = { chatId ->
+                                        composeScope.launch {
+                                            autoDownloadSettings.toggleChat(chatId)
+                                        }
+                                    },
+                                    onToggleAutoDownloadDms = {
+                                        composeScope.launch {
+                                            autoDownloadSettings.setAutoDownloadDms(!autoDownloadPrefs.autoDownloadDms)
+                                        }
+                                    },
+                                    onToggleAutoDownloadPhotos = {
+                                        composeScope.launch {
+                                            autoDownloadSettings.setPhotos(!autoDownloadPrefs.photos)
+                                        }
+                                    },
+                                    onToggleAutoDownloadVideos = {
+                                        composeScope.launch {
+                                            autoDownloadSettings.setVideos(!autoDownloadPrefs.videos)
+                                        }
+                                    },
+                                    onToggleAutoDownloadAudio = {
+                                        composeScope.launch {
+                                            autoDownloadSettings.setAudio(!autoDownloadPrefs.audio)
+                                        }
+                                    },
+                                    onToggleAutoDownloadFiles = {
+                                        composeScope.launch {
+                                            autoDownloadSettings.setFiles(!autoDownloadPrefs.files)
+                                        }
+                                    },
+                                    onClearAutoDownloadChats = {
+                                        composeScope.launch {
+                                            autoDownloadSettings.clearAllChats()
                                         }
                                     },
                                     cacheStats = cacheStats,
@@ -331,11 +416,25 @@ class MainActivity : ComponentActivity() {
                                         factory = chatFactory,
                                     )
                                     val chatTitle = chats.firstOrNull { it.chatId == selected }?.title ?: ""
+                                    val zipStates by zipExportManager.states.collectAsState()
+                                    val chatZipState = zipStates[selected] ?: ZipExportState.Idle
                                     LaunchedEffect(selected) { chatViewModel.loadInitial() }
                                     ChatScreen(
                                         viewModel = chatViewModel,
                                         title = chatTitle,
                                         hideTextMessages = hideTextMessages,
+                                        zipState = chatZipState,
+                                        onStartZipExport = { filter, tempDir, saver ->
+                                            zipExportManager.start(
+                                                chatId = selected,
+                                                chatTitle = chatTitle,
+                                                filter = filter,
+                                                tempDir = tempDir,
+                                                saver = saver,
+                                            )
+                                        },
+                                        onCancelZipExport = { zipExportManager.cancel(selected) },
+                                        onDismissZipState = { zipExportManager.dismiss(selected) },
                                         onBack = { selectedChatId = null }
                                     )
                                 }

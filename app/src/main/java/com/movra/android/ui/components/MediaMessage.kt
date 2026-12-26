@@ -410,24 +410,51 @@ internal fun MediaMessageContent(
                     icon = MovraIcon.Mic,
                     title = "Voice message",
                     meta = MediaMapper.formatDuration(media.durationSec),
+                    downloadButton = if (canDownload && target != null) {
+                        {
+                            MovraDownloadButton(
+                                state = targetState,
+                                onClick = footerDownloadClick ?: {},
+                                onCancel = { onCancel(target.fileId) },
+                            )
+                        }
+                    } else null,
                 )
                 is MediaUi.Audio -> MediaRow(
                     icon = MovraIcon.Music,
                     title = media.title ?: "Audio",
                     meta = listOfNotNull(
-                        media.performer,
+                        media.performer?.takeIf { it.isNotBlank() },
                         MediaMapper.formatDuration(media.durationSec),
                     ).joinToString(" · "),
+                    downloadButton = if (canDownload && target != null) {
+                        {
+                            MovraDownloadButton(
+                                state = targetState,
+                                onClick = footerDownloadClick ?: {},
+                                onCancel = { onCancel(target.fileId) },
+                            )
+                        }
+                    } else null,
                 )
                 is MediaUi.Document -> MediaRow(
                     icon = MovraIcon.File,
                     title = media.fileName,
                     meta = listOfNotNull(
                         MediaMapper.formatBytes(media.sizeBytes),
-                        media.mimeType,
+                        media.mimeType?.takeIf { it.isNotBlank() },
                     ).joinToString(" · "),
                     previewFileId = media.thumbFileId,
                     previewKey = "msg-$chatId-${message.id}-doc-preview",
+                    downloadButton = if (canDownload && target != null) {
+                        {
+                            MovraDownloadButton(
+                                state = targetState,
+                                onClick = footerDownloadClick ?: {},
+                                onCancel = { onCancel(target.fileId) },
+                            )
+                        }
+                    } else null,
                 )
                 is MediaUi.Album -> AlbumGrid(
                     items = media.items,
@@ -489,13 +516,16 @@ internal fun MediaMessageContent(
                     val hasViewer = message.media is MediaUi.Photo ||
                         message.media is MediaUi.Gif ||
                         message.media is MediaUi.Video
-                    Spacer(modifier = Modifier.size(10.dp))
+                    val isRowMedia = message.media is MediaUi.Voice ||
+                        message.media is MediaUi.Audio ||
+                        message.media is MediaUi.Document
+                    Spacer(modifier = Modifier.size(if (isRowMedia) 6.dp else 10.dp))
                     DownloadFooter(
                         timeLabel = timeLabel,
                         timeColor = secondaryColor,
                         error = targetState?.takeIf { it.status == DownloadStatus.FAILED }?.error,
-                        state = if (hasViewer) null else targetState,
-                        showButton = !hasViewer,
+                        state = if (hasViewer || isRowMedia) null else targetState,
+                        showButton = !hasViewer && !isRowMedia,
                         onClick = footerDownloadClick ?: {},
                         onCancel = { target?.let { onCancel(it.fileId) } },
                     )
@@ -536,6 +566,7 @@ private fun MediaRow(
     meta: String,
     previewFileId: Int? = null,
     previewKey: String = "",
+    downloadButton: (@Composable () -> Unit)? = null,
 ) {
     val cardShape = RoundedCornerShape(16.dp)
     Box(
@@ -551,7 +582,9 @@ private fun MediaRow(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (previewFileId != null) {
+            if (downloadButton != null) {
+                downloadButton()
+            } else if (previewFileId != null) {
                 ThumbnailTile(
                     fileId = previewFileId,
                     cacheKey = previewKey,

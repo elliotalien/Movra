@@ -4,11 +4,29 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.movra.android.td.TdClient
 import com.movra.android.td.TdException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.drinkless.tdlib.TdApi
+
+data class ChatMediaCounts(
+    val photos: Int = 0,
+    val videos: Int = 0,
+    val audio: Int = 0,
+    val files: Int = 0,
+) {
+    val total: Int get() = photos + videos + audio + files
+
+    fun countFor(filter: MediaFilter): Int = when (filter) {
+        MediaFilter.ALL -> total
+        MediaFilter.PHOTOS -> photos
+        MediaFilter.VIDEOS -> videos
+        MediaFilter.AUDIO -> audio
+        MediaFilter.FILES -> files
+    }
+}
 
 data class ChatMessageUi(
     val id: Long,
@@ -98,6 +116,9 @@ class ChatViewModel(
     private val _reachedStart = MutableStateFlow(false)
     val reachedStart: StateFlow<Boolean> = _reachedStart.asStateFlow()
 
+    private val _mediaCounts = MutableStateFlow<ChatMediaCounts?>(null)
+    val mediaCounts: StateFlow<ChatMediaCounts?> = _mediaCounts.asStateFlow()
+
     val thumbnailLoader = ThumbnailLoader(client, viewModelScope)
 
     private val rawMessages = mutableMapOf<Long, TdApi.Message>()
@@ -111,6 +132,7 @@ class ChatViewModel(
         initialLoaded = false
         rawMessages.clear()
         _reachedStart.value = false
+        _mediaCounts.value = null
         publish()
         loadInitial()
     }
@@ -175,6 +197,7 @@ class ChatViewModel(
         if (initialLoaded) return
         initialLoaded = true
         loadingOlder = true
+        loadMediaCounts()
         viewModelScope.launch {
             try {
                 fetchHistory(fromMessageId = 0L)
@@ -185,6 +208,43 @@ class ChatViewModel(
                 loadingOlder = false
             }
         }
+    }
+
+    /**
+     * Queries TDLib for exact server-side media counts across channels, groups,
+     * supergroups, and direct messages without downloading message history.
+     */
+    private fun loadMediaCounts() {
+        viewModelScope.launch {
+            val photosDef = async { fetchCount(TdApi.SearchMessagesFilterPhoto()) }
+            val videosDef = async { fetchCount(TdApi.SearchMessagesFilterVideo()) }
+            val audioDef = async { fetchCount(TdApi.SearchMessagesFilterAudio()) }
+            val voiceDef = async { fetchCount(TdApi.SearchMessagesFilterVoiceNote()) }
+            val filesDef = async { fetchCount(TdApi.SearchMessagesFilterDocument()) }
+
+            val results = listOf(
+                photosDef.await(),
+                videosDef.await(),
+                audioDef.await(),
+                voiceDef.await(),
+                filesDef.await(),
+            )
+            if (results.all { it == null }) return@launch
+            _mediaCounts.value = ChatMediaCounts(
+                photos = results[0] ?: 0,
+                videos = results[1] ?: 0,
+                audio = (results[2] ?: 0) + (results[3] ?: 0),
+                files = results[4] ?: 0,
+            )
+        }
+    }
+
+    private suspend fun fetchCount(filter: TdApi.SearchMessagesFilter): Int? = try {
+        client.send<TdApi.Count>(
+            TdApi.GetChatMessageCount(chatId, null, filter, false)
+        ).count.coerceAtLeast(0)
+    } catch (_: TdException) {
+        null
     }
 
     fun loadOlder() {

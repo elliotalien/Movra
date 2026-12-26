@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.movra.android.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,9 +56,12 @@ object AppUpdateParser {
             val asset = assets.optJSONObject(i) ?: continue
             val name = asset.optString("name")
             if (name.endsWith(".apk", ignoreCase = true)) {
-                apkUrl = asset.optString("browser_download_url")
-                apkSize = asset.optLong("size")
-                break
+                val candidate = asset.optString("browser_download_url").trim()
+                if (candidate.startsWith("https://", ignoreCase = true)) {
+                    apkUrl = candidate
+                    apkSize = asset.optLong("size")
+                    break
+                }
             }
         }
         if (version.isBlank() || apkUrl.isNullOrBlank()) return null
@@ -107,7 +112,17 @@ open class ReleaseFetcher(
             if (code !in 200..299) {
                 throw IOException("Update check failed ($code)")
             }
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            val body = connection.inputStream.use { input ->
+                val out = ByteArray(MAX_JSON_BYTES + 1)
+                var total = 0
+                while (total < out.size) {
+                    val read = input.read(out, total, out.size - total)
+                    if (read < 0) break
+                    total += read
+                }
+                if (total > MAX_JSON_BYTES) throw IOException("Update response too large.")
+                String(out, 0, total, Charsets.UTF_8)
+            }
             AppUpdateParser.parseRelease(body)
                 ?: throw IOException("Latest release has no APK attached.")
         } finally {
@@ -118,6 +133,7 @@ open class ReleaseFetcher(
     companion object {
         const val DEFAULT_RELEASE_URL =
             "https://api.github.com/repos/elliotalien/updates/releases/latest"
+        private const val MAX_JSON_BYTES = 1024 * 1024
     }
 }
 
@@ -132,6 +148,7 @@ open class ApkDownloader {
         destination.parentFile?.mkdirs()
         val temp = File(destination.parentFile, destination.name + ".part")
         val connection = openFollowRedirects(url)
+        var succeeded = false
         try {
             if (connection.responseCode !in 200..299) {
                 throw IOException("Download failed (${connection.responseCode})")
@@ -143,6 +160,7 @@ open class ApkDownloader {
                 temp.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
+                        currentCoroutineContext().ensureActive()
                         val read = input.read(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
@@ -161,15 +179,20 @@ open class ApkDownloader {
                 temp.copyTo(destination, overwrite = true)
                 temp.delete()
             }
+            succeeded = true
             destination
         } finally {
             connection.disconnect()
+            if (!succeeded) temp.delete()
         }
     }
 
     private fun openFollowRedirects(url: String): HttpURLConnection {
         var current = url
         repeat(MAX_REDIRECTS) {
+            if (!current.startsWith("https://", ignoreCase = true)) {
+                throw IOException("Refusing insecure update URL.")
+            }
             val connection = (URL(current).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 connectTimeout = 15_000
@@ -181,10 +204,15 @@ open class ApkDownloader {
                 val location = connection.getHeaderField("Location")
                 connection.disconnect()
                 if (location.isNullOrBlank()) throw IOException("Broken redirect")
-                current = if (location.startsWith("http")) {
+                current = if (location.startsWith("https://", ignoreCase = true) ||
+                    location.startsWith("http://", ignoreCase = true)
+                ) {
                     location
                 } else {
                     URL(URL(current), location).toString()
+                }
+                if (!current.startsWith("https://", ignoreCase = true)) {
+                    throw IOException("Refusing insecure redirect.")
                 }
             } else {
                 return connection
@@ -259,7 +287,12 @@ class AppUpdateViewModel(
             _state.value = AppUpdateState.Downloading(release, 0L, release.sizeBytes)
             try {
                 val dir = File(appContext.cacheDir, "updates")
-                val destination = File(dir, "movra-${release.versionName}.apk")
+                val safeVersion = release.versionName.replace(Regex("[^a-zA-Z0-9._-]"), "_").trim('.', '_')
+                    .ifBlank { "latest" }
+                val destination = File(dir, "movra-$safeVersion.apk")
+                if (destination.canonicalFile.parentFile != dir.canonicalFile) {
+                    throw IOException("Invalid update filename.")
+                }
                 val file = downloader.download(release.downloadUrl, destination) { done, total ->
                     val current = _state.value
                     if (current is AppUpdateState.Downloading) {

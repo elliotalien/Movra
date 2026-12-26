@@ -386,7 +386,10 @@ internal fun ChatListContent(
                                 }
                             }
                             itemsIndexed(visibleChats, key = { _, chat -> chat.chatId }) { _, chat ->
-                                ChatRow(chat = chat, onClick = { onChatSelected(chat.chatId) })
+                                ChatRow(
+                                    chat = chat,
+                                    onClick = { onChatSelected(chat.chatId) },
+                                )
                             }
                             if (loadingMore && !showArchived) {
                                 item(key = "chat-list-loading-more") {
@@ -563,7 +566,10 @@ private fun ArchivedHeader(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ChatRow(chat: ChatListItem, onClick: () -> Unit) {
+private fun ChatRow(
+    chat: ChatListItem,
+    onClick: () -> Unit,
+) {
     val context = LocalContext.current
     val photoModel = remember(chat.photoFileId, chat.photoCacheKey) {
         chat.photoFileId?.takeIf { it > 0 }?.let { fileId ->
