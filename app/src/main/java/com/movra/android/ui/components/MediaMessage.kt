@@ -333,8 +333,8 @@ internal fun MediaMessageContent(
             }
         }
     } else null
-    val contentColor = colors.onBackground
-    val secondaryColor = colors.onSurfaceVariant
+    val contentColor = XTextPrimary
+    val secondaryColor = XTextSecondary
 
     Box(modifier = modifier.fillMaxWidth()) {
         Column(
@@ -537,10 +537,13 @@ private fun MediaRow(
     previewFileId: Int? = null,
     previewKey: String = "",
 ) {
-    val colors = MaterialTheme.colorScheme
-    LiquidGlassSurface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+    val cardShape = RoundedCornerShape(16.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(XSurface)
+            .border(0.5.dp, MediaPlateRimColor, cardShape),
     ) {
         Row(
             modifier = Modifier
@@ -558,20 +561,19 @@ private fun MediaRow(
                     modifier = Modifier.size(44.dp),
                 )
             } else {
-                val wellShape = RoundedCornerShape(14.dp)
+                val wellShape = RoundedCornerShape(12.dp)
                 Box(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(wellShape)
-                        .background(Color.White.copy(alpha = 0.08f))
-                        .border(0.6.dp, Color.White.copy(alpha = 0.18f), wellShape),
+                        .background(XFill),
                     contentAlignment = Alignment.Center,
                 ) {
                     MovraIcon(
                         icon = icon,
                         contentDescription = null,
                         size = 20.dp,
-                        tint = colors.onSurface,
+                        tint = XTextPrimary,
                     )
                 }
             }
@@ -580,7 +582,7 @@ private fun MediaRow(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = colors.onSurface,
+                    color = XTextPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -589,7 +591,7 @@ private fun MediaRow(
                     Text(
                         text = meta,
                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        color = colors.onSurfaceVariant,
+                        color = XTextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -783,8 +785,8 @@ private fun ThumbnailTile(
         modifier = modifier
             .then(sizeModifier)
             .clip(shape)
-            .background(colors.surfaceVariant)
-            .border(0.75.dp, MediaPlateRimColor, shape)
+            .background(XSurface)
+            .border(0.5.dp, MediaPlateRimColor, shape)
             .then(clickModifier)
             .clearAndSetSemantics {
                 contentDescription = if (badge != null) "$label, $badge" else label
@@ -835,10 +837,9 @@ private fun ThumbnailTile(
         }
         badge?.let {
             Surface(
-                shape = CircleShape,
-                color = Color.Black.copy(alpha = 0.56f),
-                contentColor = Color.White,
-                border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.22f)),
+                shape = RoundedCornerShape(6.dp),
+                color = Color.Black.copy(alpha = 0.78f),
+                contentColor = XTextPrimary,
                 modifier = Modifier
                     .align(if (round) Alignment.BottomCenter else Alignment.BottomEnd)
                     .padding(if (round) 14.dp else 8.dp),
@@ -847,7 +848,7 @@ private fun ThumbnailTile(
                     text = it,
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
         }
@@ -856,8 +857,8 @@ private fun ThumbnailTile(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.52f))
-                    .border(0.75.dp, Color.White.copy(alpha = 0.26f), CircleShape),
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (loading) {
@@ -939,7 +940,7 @@ private fun InlineAnimationTile(
             .fitMedia(mediaRatio ?: DEFAULT_MEDIA_RATIO, mediaMaxHeight())
             .clip(MediaPlateShape)
             .background(Color.Black)
-            .border(0.75.dp, MediaPlateRimColor, MediaPlateShape)
+            .border(0.5.dp, MediaPlateRimColor, MediaPlateShape)
             .then(clickModifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -994,8 +995,8 @@ private fun AnimatedGifTile(
         modifier = modifier
             .fitMedia(mediaRatio ?: DEFAULT_MEDIA_RATIO, mediaMaxHeight())
             .clip(MediaPlateShape)
-            .background(colors.surfaceVariant)
-            .border(0.75.dp, MediaPlateRimColor, MediaPlateShape)
+            .background(XSurface)
+            .border(0.5.dp, MediaPlateRimColor, MediaPlateShape)
             .then(clickModifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -1040,7 +1041,11 @@ private fun AnimatedGifTile(
 }
 
 private const val DEFAULT_MEDIA_RATIO = 4f / 3f
-private val MediaPlateShape = RoundedCornerShape(18.dp)
-private val MediaPlateRimColor = Color.White.copy(alpha = 0.14f)
+private val MediaPlateShape = RoundedCornerShape(16.dp)
+private val MediaPlateRimColor = Color(0xFF2F3336)
+private val XSurface = Color(0xFF16181C)
+private val XFill = Color(0xFF202327)
+private val XTextPrimary = Color(0xFFE7E9EA)
+private val XTextSecondary = Color(0xFF71767B)
 
 

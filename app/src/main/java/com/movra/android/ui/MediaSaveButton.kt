@@ -14,7 +14,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -25,10 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -51,12 +48,12 @@ import java.time.Instant
 import kotlin.math.roundToInt
 
 /**
- * Full-screen viewer download control styled as a refractive Obsidian Dark
- * Liquid Glass orb with a top specular crescent, directional rim, spring press
- * scale, and CLOCK_TICK haptic feedback. Idle: white download glyph. Queued:
- * emerald spinner. Downloading: emerald progress arc with tap-to-cancel. Done:
- * emerald check (only after a real user-initiated save or for already-saved
- * media). Failed: white retry glyph.
+ * Full-screen viewer download control styled as a flat X.com Lights Out
+ * circular button (`#000000` @ 65% with `0.75.dp` white/22% border), spring
+ * press scale, and CLOCK_TICK haptic feedback. Idle: white download glyph.
+ * Queued: X Blue (`#1D9BF0`) spinner. Downloading: X Blue progress arc with
+ * tap-to-cancel. Done: green (`#00BA7C`) check (only after a real
+ * user-initiated save or for already-saved media). Failed: white retry glyph.
  */
 @Composable
 internal fun MediaDownloadButton(
@@ -134,17 +131,8 @@ internal fun MediaDownloadButton(
         ),
         label = "mediaDownloadOrbScale",
     )
-    val tintColor = Color(0xFF141418).copy(alpha = 0.72f)
-    val borderAlpha = 0.26f
-    val rimBrush = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = borderAlpha),
-            Color.White.copy(alpha = borderAlpha * 0.36f),
-            Color.White.copy(alpha = borderAlpha * 0.10f),
-            Color.White.copy(alpha = borderAlpha * 0.24f),
-        ),
-    )
-    val emerald = MaterialTheme.colorScheme.tertiary
+    val xBlue = Color(0xFF1D9BF0)
+    val doneGreen = Color(0xFF00BA7C)
 
     Box(
         modifier = modifier
@@ -154,27 +142,8 @@ internal fun MediaDownloadButton(
                 scaleY = scale
             }
             .clip(CircleShape)
-            .background(tintColor, CircleShape)
-            .drawBehind {
-                val sheenHeight = size.height * 0.44f
-                drawOval(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.22f),
-                            Color.White.copy(alpha = 0.05f),
-                            Color.Transparent,
-                        ),
-                        startY = 0f,
-                        endY = sheenHeight,
-                    ),
-                    topLeft = Offset(size.width * 0.12f, size.height * 0.03f),
-                    size = size.copy(
-                        width = size.width * 0.76f,
-                        height = sheenHeight,
-                    ),
-                )
-            }
-            .border(width = 0.85.dp, brush = rimBrush, shape = CircleShape)
+            .background(Color.Black.copy(alpha = 0.65f), CircleShape)
+            .border(width = 0.75.dp, color = Color.White.copy(alpha = 0.22f), shape = CircleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -212,7 +181,7 @@ internal fun MediaDownloadButton(
                 icon = MovraIcon.Check,
                 contentDescription = null,
                 size = 20.dp,
-                tint = emerald,
+                tint = doneGreen,
             )
             DownloadStatus.FAILED -> MovraIcon(
                 icon = MovraIcon.Retry,
@@ -221,7 +190,7 @@ internal fun MediaDownloadButton(
                 tint = Color.White,
             )
             DownloadStatus.QUEUED -> MovraSpinner(
-                color = emerald,
+                color = xBlue,
                 size = 20.dp,
                 strokeWidth = 2.dp,
             )
@@ -241,7 +210,7 @@ internal fun MediaDownloadButton(
                         style = stroke,
                     )
                     drawArc(
-                        color = emerald,
+                        color = xBlue,
                         startAngle = -90f,
                         sweepAngle = 360f * (progress / 100f),
                         useCenter = false,

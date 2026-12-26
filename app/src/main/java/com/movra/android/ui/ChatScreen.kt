@@ -15,6 +15,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,16 +58,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.movra.android.domain.ChatViewModel
 import com.movra.android.domain.MediaFilter
 import com.movra.android.domain.matchesFilter
-import com.movra.android.ui.components.LiquidGlassBackdrop
-import com.movra.android.ui.components.LiquidGlassOrb
-import com.movra.android.ui.components.LiquidGlassPill
-import com.movra.android.ui.components.LiquidGlassSurface
 import com.movra.android.ui.components.MediaMessage
 import com.movra.android.ui.components.MovraEmptyState
 import com.movra.android.ui.components.MovraErrorBanner
@@ -145,8 +144,10 @@ fun ChatScreen(
     }
     val coroutineScope = rememberCoroutineScope()
 
-    LiquidGlassBackdrop(
-        modifier = modifier.fillMaxSize()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(XBackground),
     ) {
         Column(
             modifier = Modifier
@@ -261,84 +262,72 @@ internal fun ChatTopBar(
     hideTextMessages: Boolean = false,
     elevated: Boolean = false,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val capsuleTint by animateColorAsState(
-        targetValue = if (elevated) {
-            Color(0xFF231319).copy(alpha = 0.78f)
-        } else {
-            Color(0xFF18181E).copy(alpha = 0.60f)
-        },
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "chatTopBarCapsuleTint",
-    )
-    val borderAlpha by animateFloatAsState(
-        targetValue = if (elevated) 0.30f else 0.22f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "chatTopBarBorderAlpha",
-    )
-
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .background(XBackground)
+            .statusBarsPadding(),
     ) {
-        LiquidGlassOrb(
-            onClick = onBack,
-            contentDescription = "Back",
-            size = 48.dp,
-            tintColor = capsuleTint,
-            borderAlpha = borderAlpha,
-        ) {
-            MovraIcon(
-                icon = MovraIcon.Back,
-                contentDescription = null,
-                tint = colors.onBackground,
-            )
-        }
-        LiquidGlassSurface(
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 48.dp),
-            shape = CircleShape,
-            tintColor = capsuleTint,
-            highlightAlpha = if (elevated) 0.22f else 0.16f,
-            borderAlpha = borderAlpha,
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = "Back",
+                        onClick = onBack,
+                    ),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = title.ifBlank { "Chat" },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                MovraIcon(
+                    icon = MovraIcon.Back,
+                    contentDescription = "Back",
+                    tint = XTextPrimary,
+                    size = 22.dp,
                 )
-                if (hideTextMessages) {
-                    LiquidGlassPill(
-                        selected = true,
-                        modifier = Modifier.heightIn(min = 24.dp),
-                    ) {
-                        Text(
-                            text = "Media only",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.onTertiaryContainer,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
+            }
+            Text(
+                text = title.ifBlank { "Chat" },
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = XTextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (hideTextMessages) {
+                Box(
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .heightIn(min = 24.dp)
+                        .clip(CircleShape)
+                        .background(XFill)
+                        .border(0.5.dp, XDivider, CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "Media only",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = XTextPrimary,
+                        maxLines = 1,
+                    )
                 }
             }
         }
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = XDivider,
+        )
     }
 }
 
@@ -347,36 +336,62 @@ private fun MediaFilterStrip(
     selected: MediaFilter,
     onSelect: (MediaFilter) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(XBackground),
     ) {
-        items(MediaFilter.entries, key = { it.name }) { filter ->
-            val isSelected = filter == selected
-            val labelColor by animateColorAsState(
-                targetValue = if (isSelected) colors.onTertiaryContainer else colors.onSurfaceVariant,
-                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-                label = "filterPillText",
-            )
-            LiquidGlassPill(
-                selected = isSelected,
-                onClick = { onSelect(filter) },
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .widthIn(min = 56.dp),
-            ) {
-                Text(
-                    text = filter.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = labelColor,
-                    maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            items(MediaFilter.entries, key = { it.name }) { filter ->
+                val isSelected = filter == selected
+                val labelColor by animateColorAsState(
+                    targetValue = if (isSelected) XTextPrimary else XTextSecondary,
+                    animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                    label = "filterTabText",
                 )
+                val indicatorAlpha by animateFloatAsState(
+                    targetValue = if (isSelected) 1f else 0f,
+                    animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                    label = "filterTabIndicator",
+                )
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .widthIn(min = 56.dp)
+                        .clickable(
+                            role = Role.Tab,
+                            onClick = { onSelect(filter) },
+                        )
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = filter.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = labelColor,
+                        maxLines = 1,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .width(40.dp)
+                            .height(3.dp)
+                            .graphicsLayer { alpha = indicatorAlpha }
+                            .clip(CircleShape)
+                            .background(XBlue),
+                    )
+                }
             }
         }
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = XDivider,
+        )
     }
 }
 
@@ -385,17 +400,23 @@ private fun ScrollToBottomDisc(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LiquidGlassOrb(
-        onClick = onClick,
-        contentDescription = "Scroll to bottom",
-        size = 48.dp,
-        tintColor = Color(0xFF1C1C23).copy(alpha = 0.86f),
-        modifier = modifier,
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(XSurface)
+            .border(1.dp, XDivider, CircleShape)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = "Scroll to bottom",
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
     ) {
         MovraIcon(
             icon = MovraIcon.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
+            contentDescription = "Scroll to bottom",
+            tint = XTextPrimary,
             size = 20.dp,
             modifier = Modifier.rotate(90f),
         )
@@ -414,9 +435,7 @@ private fun ChatSkeleton() {
         ),
         label = "chatSkeletonAlpha",
     )
-    val plateShape = RoundedCornerShape(18.dp)
-    val plateTint = Color(0xFF18181E).copy(alpha = 0.56f)
-    val plateRim = Color.White.copy(alpha = 0.12f)
+    val plateShape = RoundedCornerShape(16.dp)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -434,8 +453,8 @@ private fun ChatSkeleton() {
                         .fillMaxWidth(if (index == 0) 0.86f else 0.7f)
                         .aspectRatio(4f / 3f)
                         .clip(plateShape)
-                        .background(plateTint)
-                        .border(0.75.dp, plateRim, plateShape),
+                        .background(XSurface)
+                        .border(0.5.dp, XDivider, plateShape),
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Box(
@@ -443,11 +462,19 @@ private fun ChatSkeleton() {
                         .fillMaxWidth(0.66f)
                         .height(10.dp)
                         .clip(CircleShape)
-                        .background(plateTint),
+                        .background(XSurface),
                 )
             }
         }
     }
 }
+
+private val XBackground = Color(0xFF000000)
+private val XSurface = Color(0xFF16181C)
+private val XFill = Color(0xFF202327)
+private val XDivider = Color(0xFF2F3336)
+private val XTextPrimary = Color(0xFFE7E9EA)
+private val XTextSecondary = Color(0xFF71767B)
+private val XBlue = Color(0xFF1D9BF0)
 
 private const val LOAD_OLDER_THRESHOLD = 5

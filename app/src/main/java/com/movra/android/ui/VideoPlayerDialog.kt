@@ -16,6 +16,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -93,8 +94,6 @@ import com.movra.android.data.formatPlaybackSpeed
 import com.movra.android.domain.MediaRequest
 import com.movra.android.domain.MediaRuntime
 import com.movra.android.domain.SaveKind
-import com.movra.android.ui.components.LiquidGlassOrb
-import com.movra.android.ui.components.LiquidGlassPill
 import com.movra.android.ui.components.MovraIcon
 import com.movra.android.ui.components.MovraSpinner
 import kotlinx.coroutines.delay
@@ -341,11 +340,38 @@ internal fun VideoPlayerScreen(
             exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.94f),
             modifier = Modifier.align(Alignment.Center),
         ) {
-            LiquidGlassOrb(
-                onClick = { togglePlayPause() },
-                contentDescription = if (finished) "Replay" else "Play",
-                size = 72.dp,
-                tintColor = Color(0xFF141418).copy(alpha = 0.72f),
+            val playInteraction = remember { MutableInteractionSource() }
+            val playPressed by playInteraction.collectIsPressedAsState()
+            val playScale by animateFloatAsState(
+                targetValue = if (playPressed) 0.93f else 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+                label = "videoCenterPlayScale",
+            )
+            val playView = LocalView.current
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .graphicsLayer {
+                        scaleX = playScale
+                        scaleY = playScale
+                    }
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.65f), CircleShape)
+                    .border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                    .clickable(
+                        interactionSource = playInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClickLabel = if (finished) "Replay" else "Play",
+                    ) {
+                        playView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        togglePlayPause()
+                    }
+                    .semantics { contentDescription = if (finished) "Replay" else "Play" },
+                contentAlignment = Alignment.Center,
             ) {
                 MovraIcon(
                     icon = if (finished) MovraIcon.Retry else MovraIcon.Play,
@@ -402,16 +428,42 @@ internal fun VideoPlayerScreen(
                         .padding(end = 10.dp, top = 6.dp),
                 )
 
-                LiquidGlassOrb(
-                    onClick = onDismiss,
-                    contentDescription = "Close",
-                    size = 48.dp,
-                    tintColor = Color(0xFF141418).copy(alpha = 0.72f),
+                val closeInteraction = remember { MutableInteractionSource() }
+                val closePressed by closeInteraction.collectIsPressedAsState()
+                val closeScale by animateFloatAsState(
+                    targetValue = if (closePressed) 0.93f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                    label = "videoCloseScale",
+                )
+                val closeView = LocalView.current
+                Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .then(Modifier.displayCutoutPadding())
                         .statusBarsPadding()
-                        .padding(start = 10.dp, top = 6.dp),
+                        .padding(start = 10.dp, top = 6.dp)
+                        .size(48.dp)
+                        .graphicsLayer {
+                            scaleX = closeScale
+                            scaleY = closeScale
+                        }
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.65f), CircleShape)
+                        .border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                        .clickable(
+                            interactionSource = closeInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClickLabel = "Close",
+                        ) {
+                            closeView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            onDismiss()
+                        }
+                        .semantics { contentDescription = "Close" },
+                    contentAlignment = Alignment.Center,
                 ) {
                     MovraIcon(
                         icon = MovraIcon.Close,
@@ -508,17 +560,21 @@ internal fun VideoPlayerScreen(
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                LiquidGlassPill(
-                                    selected = false,
-                                    modifier = Modifier.graphicsLayer {
-                                        scaleX = speedScale
-                                        scaleY = speedScale
-                                    },
+                                Box(
+                                    modifier = Modifier
+                                        .graphicsLayer {
+                                            scaleX = speedScale
+                                            scaleY = speedScale
+                                        }
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.65f), CircleShape)
+                                        .border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         text = formatPlaybackSpeed(playbackSpeed),
                                         color = if (playbackSpeed != 1.0f) {
-                                            MaterialTheme.colorScheme.tertiary
+                                            XBlue
                                         } else {
                                             Color.White
                                         },
@@ -677,7 +733,7 @@ private fun VideoSeekBar(
         val thumbX = startX + (endX - startX) * progress
         if (progress > 0f) {
             drawLine(
-                color = Color.White,
+                color = XBlue,
                 start = Offset(startX, centerY),
                 end = Offset(thumbX, centerY),
                 strokeWidth = stroke,
@@ -686,19 +742,21 @@ private fun VideoSeekBar(
         }
         if (scrubbing) {
             drawCircle(
-                color = Color.White.copy(alpha = 0.18f),
+                color = XBlue.copy(alpha = 0.22f),
                 radius = 14.dp.toPx(),
                 center = Offset(thumbX, centerY),
                 style = androidx.compose.ui.graphics.drawscope.Fill,
             )
         }
         drawCircle(
-            color = Color.White,
+            color = XBlue,
             radius = thumbRadius,
             center = Offset(thumbX, centerY),
         )
     }
 }
+
+private val XBlue = Color(0xFF1D9BF0)
 
 private fun formatTime(ms: Long): String {
     val totalSeconds = (ms.coerceAtLeast(0) / 1000)
