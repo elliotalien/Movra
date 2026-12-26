@@ -2,8 +2,6 @@ package com.movra.android.ui
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,17 +23,16 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,22 +40,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.movra.android.data.DownloadHistoryStore
 import com.movra.android.domain.DownloadRecord
 import com.movra.android.domain.MediaMapper
-import com.movra.android.ui.components.LiquidGlassBackdrop
-import com.movra.android.ui.components.LiquidGlassOrb
-import com.movra.android.ui.components.LiquidGlassSurface
 import com.movra.android.ui.components.MovraEmptyState
 import com.movra.android.ui.components.MovraIcon
 import com.movra.android.ui.components.MovraSpinner
@@ -67,10 +58,17 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val DownloadsCardShape = RoundedCornerShape(24.dp)
-private val DownloadsDialogShape = RoundedCornerShape(28.dp)
-private val DownloadsDialogTint = Color(0xFF16161C).copy(alpha = 0.90f)
-private val DownloadsGlassDividerColor = Color.White.copy(alpha = 0.08f)
+private val XDlBackground = Color(0xFF000000)
+private val XDlSurface = Color(0xFF16181C)
+private val XDlWell = Color(0xFF202327)
+private val XDlDivider = Color(0xFF2F3336)
+private val XDlTextPrimary = Color(0xFFE7E9EA)
+private val XDlTextSecondary = Color(0xFF71767B)
+private val XDlBlue = Color(0xFF1D9BF0)
+private val XDlGreen = Color(0xFF00BA7C)
+private val XDlRed = Color(0xFFF4212E)
+private val DownloadsCardShape = RoundedCornerShape(16.dp)
+private val DownloadsDialogShape = RoundedCornerShape(16.dp)
 
 @Composable
 fun DownloadsScreen(
@@ -117,75 +115,71 @@ internal fun DownloadsContent(
     modifier: Modifier = Modifier,
 ) {
     var showClearConfirm by remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
-    val isScrolled by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
-        }
-    }
-    val dividerAlpha by animateFloatAsState(
-        targetValue = if (isScrolled) 1f else 0f,
-        animationSpec = tween(durationMillis = 160),
-        label = "downloads-top-divider",
-    )
 
     if (showClearConfirm) {
         Dialog(onDismissRequest = { showClearConfirm = false }) {
-            LiquidGlassSurface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = DownloadsDialogShape,
-                tintColor = DownloadsDialogTint,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(DownloadsDialogShape)
+                    .background(XDlSurface)
+                    .border(
+                        width = 1.dp,
+                        color = XDlDivider,
+                        shape = DownloadsDialogShape,
+                    )
+                    .padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp),
             ) {
-                Column(
-                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp),
+                Text(
+                    text = "Clear download history?",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = XDlTextPrimary,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "This removes the list of saved files only. Files you already downloaded stay in Gallery and Downloads.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = XDlTextSecondary,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
                 ) {
-                    Text(
-                        text = "Clear download history?",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "This removes the list of saved files only. Files you already downloaded stay in Gallery and Downloads.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
+                    TextButton(
+                        onClick = { showClearConfirm = false },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = XDlTextSecondary,
+                        ),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        TextButton(
-                            onClick = { showClearConfirm = false },
-                            shape = CircleShape,
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text("Cancel", style = MaterialTheme.typography.labelLarge)
-                        }
-                        Spacer(modifier = Modifier.width(4.dp))
-                        TextButton(
-                            onClick = {
-                                showClearConfirm = false
-                                onClearHistory()
-                            },
-                            shape = CircleShape,
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error,
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text("Clear history", style = MaterialTheme.typography.labelLarge)
-                        }
+                        Text("Cancel", style = MaterialTheme.typography.labelLarge)
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                    TextButton(
+                        onClick = {
+                            showClearConfirm = false
+                            onClearHistory()
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = XDlRed,
+                        ),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text("Clear history", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
         }
     }
 
-    LiquidGlassBackdrop(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(XDlBackground),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxHeight()
@@ -200,9 +194,8 @@ internal fun DownloadsContent(
                 onClearHistory = { showClearConfirm = true },
             )
             HorizontalDivider(
-                thickness = Dp.Hairline,
-                color = DownloadsGlassDividerColor,
-                modifier = Modifier.alpha(dividerAlpha),
+                thickness = 0.5.dp,
+                color = XDlDivider,
             )
 
             Box(
@@ -220,7 +213,6 @@ internal fun DownloadsContent(
                     )
                 } else {
                     LazyColumn(
-                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
                     ) {
@@ -235,20 +227,24 @@ internal fun DownloadsContent(
                         }
                         if (records.isNotEmpty()) {
                             item(key = "downloads-card") {
-                                LiquidGlassSurface(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp),
-                                    shape = DownloadsCardShape,
+                                        .padding(horizontal = 16.dp)
+                                        .clip(DownloadsCardShape)
+                                        .background(XDlSurface)
+                                        .border(
+                                            width = 0.5.dp,
+                                            color = XDlDivider,
+                                            shape = DownloadsCardShape,
+                                        ),
                                 ) {
-                                    Column {
-                                        records.forEachIndexed { index, record ->
-                                            DownloadRow(
-                                                record = record,
-                                                isLast = index == records.lastIndex,
-                                                onClick = { onOpenRecord(record) },
-                                            )
-                                        }
+                                    records.forEachIndexed { index, record ->
+                                        DownloadRow(
+                                            record = record,
+                                            isLast = index == records.lastIndex,
+                                            onClick = { onOpenRecord(record) },
+                                        )
                                     }
                                 }
                             }
@@ -270,27 +266,26 @@ private fun DownloadsTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            .heightIn(min = 56.dp)
+            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LiquidGlassOrb(
+        IconButton(
             onClick = onBack,
-            contentDescription = "Back",
-            size = 48.dp,
+            modifier = Modifier.size(48.dp),
         ) {
             MovraIcon(
                 icon = MovraIcon.Back,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
+                contentDescription = "Back",
+                tint = XDlTextPrimary,
             )
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "Downloads",
                 style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = XDlTextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -301,36 +296,33 @@ private fun DownloadsTopBar(
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFeatureSettings = "tnum",
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = XDlTextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
         if (count > 0) {
-            LiquidGlassOrb(
+            IconButton(
                 onClick = onClearHistory,
-                contentDescription = "Clear download history",
-                size = 48.dp,
+                modifier = Modifier.size(48.dp),
             ) {
                 MovraIcon(
                     icon = MovraIcon.Delete,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    contentDescription = "Clear download history",
+                    tint = XDlTextSecondary,
                     size = 20.dp,
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
         }
-        LiquidGlassOrb(
+        IconButton(
             onClick = onOpenSettings,
-            contentDescription = "Settings",
-            size = 48.dp,
+            modifier = Modifier.size(48.dp),
         ) {
             MovraIcon(
                 icon = MovraIcon.Settings,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                contentDescription = "Settings",
+                tint = XDlTextSecondary,
                 size = 20.dp,
             )
         }
@@ -356,12 +348,12 @@ private fun DownloadRow(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(style.containerColor)
                     .border(
                         width = 0.5.dp,
                         color = style.borderColor,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(10.dp),
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -377,7 +369,7 @@ private fun DownloadRow(
                 Text(
                     text = record.name,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = XDlTextPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -387,7 +379,7 @@ private fun DownloadRow(
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFeatureSettings = "tnum",
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = XDlTextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -397,14 +389,14 @@ private fun DownloadRow(
                 icon = MovraIcon.ChevronRight,
                 contentDescription = null,
                 size = 20.dp,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = XDlTextSecondary,
             )
         }
         if (!isLast) {
             HorizontalDivider(
                 modifier = Modifier.padding(start = 72.dp, end = 16.dp),
-                thickness = Dp.Hairline,
-                color = DownloadsGlassDividerColor,
+                thickness = 0.5.dp,
+                color = XDlDivider,
             )
         }
     }
@@ -423,27 +415,27 @@ private fun fileIconStyle(name: String): FileIconStyle {
     return when (ext) {
         "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic" -> FileIconStyle(
             icon = MovraIcon.Image,
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
-            borderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.28f),
-            iconTint = MaterialTheme.colorScheme.tertiary,
+            containerColor = XDlWell,
+            borderColor = XDlDivider,
+            iconTint = XDlBlue,
         )
         "mp4", "mov", "webm", "mkv", "avi", "3gp" -> FileIconStyle(
             icon = MovraIcon.Video,
-            containerColor = Color.White.copy(alpha = 0.08f),
-            borderColor = Color.White.copy(alpha = 0.16f),
-            iconTint = MaterialTheme.colorScheme.primary,
+            containerColor = XDlWell,
+            borderColor = XDlDivider,
+            iconTint = XDlTextPrimary,
         )
         "ogg", "mp3", "m4a", "wav", "flac", "aac", "opus" -> FileIconStyle(
             icon = MovraIcon.Music,
-            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
-            borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f),
-            iconTint = MaterialTheme.colorScheme.secondary,
+            containerColor = XDlWell,
+            borderColor = XDlDivider,
+            iconTint = XDlGreen,
         )
         else -> FileIconStyle(
             icon = MovraIcon.File,
-            containerColor = Color.White.copy(alpha = 0.06f),
-            borderColor = Color.White.copy(alpha = 0.12f),
-            iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+            containerColor = XDlWell,
+            borderColor = XDlDivider,
+            iconTint = XDlTextSecondary,
         )
     }
 }
@@ -487,52 +479,53 @@ private fun ActiveDownloadsBanner(
     onStopAll: () -> Unit,
 ) {
     val noun = if (count == 1) "download" else "downloads"
-    LiquidGlassSurface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(20.dp),
+            .padding(horizontal = 16.dp)
+            .clip(DownloadsCardShape)
+            .background(XDlSurface)
+            .border(
+                width = 1.dp,
+                color = XDlDivider,
+                shape = DownloadsCardShape,
+            )
+            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
+        MovraSpinner(
+            color = XDlBlue,
+            size = 18.dp,
+            strokeWidth = 2.dp,
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = "$count active $noun",
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontFeatureSettings = "tnum",
+            ),
+            color = XDlTextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        TextButton(
+            onClick = onStopAll,
+            shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+            colors = ButtonDefaults.textButtonColors(
+                contentColor = XDlRed,
+            ),
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .heightIn(min = 48.dp)
+                .widthIn(min = 48.dp),
         ) {
-            MovraSpinner(
-                color = MaterialTheme.colorScheme.tertiary,
-                size = 18.dp,
-                strokeWidth = 2.dp,
-            )
-            Spacer(modifier = Modifier.width(12.dp))
             Text(
-                text = "$count active $noun",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFeatureSettings = "tnum",
-                ),
-                color = MaterialTheme.colorScheme.onBackground,
+                text = "Stop all",
+                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            TextButton(
-                onClick = onStopAll,
-                shape = CircleShape,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = MaterialTheme.colorScheme.error,
-                ),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .widthIn(min = 48.dp),
-            ) {
-                Text(
-                    text = "Stop all",
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                )
-            }
         }
     }
 }

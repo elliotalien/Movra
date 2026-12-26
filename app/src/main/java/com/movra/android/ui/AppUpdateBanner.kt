@@ -42,13 +42,20 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.movra.android.domain.AppUpdateState
 import com.movra.android.domain.MediaMapper
-import com.movra.android.ui.components.LiquidGlassSurface
 import com.movra.android.ui.components.MovraIcon
 import com.movra.android.ui.components.MovraSpinner
 
 private enum class InstallOutcome { STARTED, NEEDS_PERMISSION, FAILED }
 
-private val UpdateCardShape = RoundedCornerShape(24.dp)
+private val XUpdSurface = Color(0xFF16181C)
+private val XUpdWell = Color(0xFF202327)
+private val XUpdDivider = Color(0xFF2F3336)
+private val XUpdTextPrimary = Color(0xFFE7E9EA)
+private val XUpdTextSecondary = Color(0xFF71767B)
+private val XUpdBlue = Color(0xFF1D9BF0)
+private val XUpdGreen = Color(0xFF00BA7C)
+private val XUpdRed = Color(0xFFF4212E)
+private val UpdateCardShape = RoundedCornerShape(16.dp)
 
 private fun installApk(context: Context, apkPath: String): InstallOutcome {
     val file = java.io.File(apkPath)
@@ -110,12 +117,12 @@ internal fun AppUpdateSection(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.06f))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(XUpdWell)
                         .border(
                             width = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(12.dp),
+                            color = XUpdDivider,
+                            shape = RoundedCornerShape(10.dp),
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -123,7 +130,7 @@ internal fun AppUpdateSection(
                         icon = MovraIcon.Download,
                         contentDescription = null,
                         size = 20.dp,
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        tint = XUpdTextPrimary,
                     )
                 }
                 Spacer(modifier = Modifier.width(14.dp))
@@ -131,7 +138,7 @@ internal fun AppUpdateSection(
                     Text(
                         text = "App update",
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = XUpdTextPrimary,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -139,7 +146,7 @@ internal fun AppUpdateSection(
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontFeatureSettings = "tnum",
                         ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = XUpdTextSecondary,
                     )
                 }
                 BannerAction(
@@ -153,11 +160,17 @@ internal fun AppUpdateSection(
                 rowContent()
             }
         } else {
-            LiquidGlassSurface(
+            Box(
                 modifier = modifier
                     .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .fillMaxWidth(),
-                shape = UpdateCardShape,
+                    .fillMaxWidth()
+                    .clip(UpdateCardShape)
+                    .background(XUpdSurface)
+                    .border(
+                        width = 0.5.dp,
+                        color = XUpdDivider,
+                        shape = UpdateCardShape,
+                    ),
             ) {
                 rowContent()
             }
@@ -194,44 +207,40 @@ internal fun AppUpdateBanner(
                 .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val isEmeraldAccent = state is AppUpdateState.Downloading ||
-                state is AppUpdateState.Ready ||
-                state is AppUpdateState.UpToDate
+            val isDone = state is AppUpdateState.Ready || state is AppUpdateState.UpToDate
+            val isDownloading = state is AppUpdateState.Downloading
+            val wellBg = when {
+                isDone -> XUpdGreen.copy(alpha = 0.14f)
+                isDownloading -> XUpdBlue.copy(alpha = 0.14f)
+                else -> XUpdWell
+            }
+            val wellBorder = when {
+                isDone -> XUpdGreen.copy(alpha = 0.35f)
+                isDownloading -> XUpdBlue.copy(alpha = 0.35f)
+                else -> XUpdDivider
+            }
+            val iconTint = when {
+                isDone -> XUpdGreen
+                isDownloading -> XUpdBlue
+                else -> XUpdTextPrimary
+            }
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        if (isEmeraldAccent) {
-                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f)
-                        } else {
-                            Color.White.copy(alpha = 0.06f)
-                        },
-                    )
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(wellBg)
                     .border(
                         width = 0.5.dp,
-                        color = if (isEmeraldAccent) {
-                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.28f)
-                        } else {
-                            Color.White.copy(alpha = 0.12f)
-                        },
-                        shape = RoundedCornerShape(12.dp),
+                        color = wellBorder,
+                        shape = RoundedCornerShape(10.dp),
                     ),
                 contentAlignment = Alignment.Center,
             ) {
                 MovraIcon(
-                    icon = if (state is AppUpdateState.Ready || state is AppUpdateState.UpToDate) {
-                        MovraIcon.Check
-                    } else {
-                        MovraIcon.Download
-                    },
+                    icon = if (isDone) MovraIcon.Check else MovraIcon.Download,
                     contentDescription = null,
                     size = 20.dp,
-                    tint = if (isEmeraldAccent) {
-                        MaterialTheme.colorScheme.tertiary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
+                    tint = iconTint,
                 )
             }
             Spacer(modifier = Modifier.width(14.dp))
@@ -302,8 +311,8 @@ internal fun AppUpdateBanner(
                                     .fillMaxWidth()
                                     .height(4.dp)
                                     .clip(RoundedCornerShape(2.dp)),
-                                color = MaterialTheme.colorScheme.tertiary,
-                                trackColor = Color.White.copy(alpha = 0.10f),
+                                color = XUpdBlue,
+                                trackColor = XUpdDivider,
                                 strokeCap = StrokeCap.Round,
                             )
                         } else {
@@ -312,8 +321,8 @@ internal fun AppUpdateBanner(
                                     .fillMaxWidth()
                                     .height(4.dp)
                                     .clip(RoundedCornerShape(2.dp)),
-                                color = MaterialTheme.colorScheme.tertiary,
-                                trackColor = Color.White.copy(alpha = 0.10f),
+                                color = XUpdBlue,
+                                trackColor = XUpdDivider,
                                 strokeCap = StrokeCap.Round,
                             )
                         }
@@ -338,13 +347,13 @@ internal fun AppUpdateBanner(
                         Text(
                             text = "Update failed",
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.error,
+                            color = XUpdRed,
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = state.message,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = XUpdTextSecondary,
                         )
                     }
                 }
@@ -357,7 +366,7 @@ internal fun AppUpdateBanner(
                     ) {
                         MovraSpinner(
                             size = 20.dp,
-                            color = MaterialTheme.colorScheme.tertiary,
+                            color = XUpdBlue,
                         )
                     }
                 }
@@ -390,11 +399,17 @@ internal fun AppUpdateBanner(
             content()
         }
     } else {
-        LiquidGlassSurface(
+        Box(
             modifier = modifier
                 .padding(horizontal = 16.dp, vertical = 6.dp)
-                .fillMaxWidth(),
-            shape = UpdateCardShape,
+                .fillMaxWidth()
+                .clip(UpdateCardShape)
+                .background(XUpdSurface)
+                .border(
+                    width = 0.5.dp,
+                    color = XUpdDivider,
+                    shape = UpdateCardShape,
+                ),
         ) {
             content()
         }
@@ -408,7 +423,7 @@ private fun BannerAction(label: String, onClick: () -> Unit) {
         shape = CircleShape,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
         colors = ButtonDefaults.textButtonColors(
-            contentColor = MaterialTheme.colorScheme.primary,
+            contentColor = XUpdBlue,
         ),
         modifier = Modifier
             .heightIn(min = 48.dp)

@@ -1,8 +1,6 @@
 package com.movra.android.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,28 +24,25 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -64,15 +59,20 @@ import com.movra.android.domain.AppUpdateState
 import com.movra.android.domain.CachePolicy
 import com.movra.android.domain.CacheStats
 import com.movra.android.domain.MediaMapper
-import com.movra.android.ui.components.LiquidGlassBackdrop
-import com.movra.android.ui.components.LiquidGlassOrb
-import com.movra.android.ui.components.LiquidGlassSurface
 import com.movra.android.ui.components.MovraIcon
 
-private val SettingsCardShape = RoundedCornerShape(24.dp)
-private val SettingsDialogShape = RoundedCornerShape(28.dp)
-private val SettingsDialogTint = Color(0xFF16161C).copy(alpha = 0.90f)
-private val GlassInsetDividerColor = Color.White.copy(alpha = 0.08f)
+private val XBackground = Color(0xFF000000)
+private val XSurface = Color(0xFF16181C)
+private val XWell = Color(0xFF202327)
+private val XDivider = Color(0xFF2F3336)
+private val XTextPrimary = Color(0xFFE7E9EA)
+private val XTextSecondary = Color(0xFF71767B)
+private val XBlue = Color(0xFF1D9BF0)
+private val XBlueContainer = Color(0xFF0C2B42)
+private val XRed = Color(0xFFF4212E)
+private val XRedContainer = Color(0xFF330C10)
+private val SettingsCardShape = RoundedCornerShape(16.dp)
+private val SettingsDialogShape = RoundedCornerShape(16.dp)
 
 @Composable
 fun SettingsScreen(
@@ -95,24 +95,13 @@ fun SettingsScreen(
     var showClearConfirm by remember { mutableStateOf(false) }
     var showLimitPicker by remember { mutableStateOf(false) }
     var showSpeedPicker by remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
-    val isScrolled by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
-        }
-    }
-    val dividerAlpha by animateFloatAsState(
-        targetValue = if (isScrolled) 1f else 0f,
-        animationSpec = tween(durationMillis = 160),
-        label = "settings-top-divider",
-    )
 
     if (showClearConfirm) {
         SettingsDialog(
             onDismissRequest = { showClearConfirm = false },
             title = "Clear temporary cache?",
             confirmLabel = "Clear cache",
-            confirmColor = MaterialTheme.colorScheme.error,
+            confirmColor = XRed,
             onConfirm = {
                 showClearConfirm = false
                 onClearCache()
@@ -124,7 +113,7 @@ fun SettingsScreen(
                 text = "This removes cached images, video buffers and document previews only. " +
                     "Your downloaded files in Gallery and Downloads will remain untouched.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = XTextSecondary,
             )
         }
     }
@@ -141,62 +130,22 @@ fun SettingsScreen(
                     text = "When this limit is reached, MOVRA removes the least recently used cached items first. " +
                         "Downloaded files are never counted or removed.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = XTextSecondary,
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 CachePolicy.LIMIT_OPTIONS_BYTES.forEach { option ->
                     val selected = option == cacheStats.limitBytes
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (selected) {
-                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
-                                } else {
-                                    Color.Transparent
-                                },
-                            )
-                            .border(
-                                width = if (selected) Dp.Hairline else 0.dp,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f)
-                                } else {
-                                    Color.Transparent
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                            )
-                            .clickable(role = Role.Button) {
-                                showLimitPicker = false
-                                onSelectCacheLimit(option)
-                            }
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = cacheSizeLabel(option),
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontFeatureSettings = "tnum",
-                            ),
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.onTertiaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onBackground
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (selected) {
-                            MovraIcon(
-                                icon = MovraIcon.Check,
-                                contentDescription = "Selected",
-                                size = 18.dp,
-                                tint = MaterialTheme.colorScheme.tertiary,
-                            )
-                        }
-                    }
+                    PickerOptionRow(
+                        label = cacheSizeLabel(option),
+                        selected = selected,
+                        tabular = true,
+                        onClick = {
+                            showLimitPicker = false
+                            onSelectCacheLimit(option)
+                        },
+                    )
                     if (option != CachePolicy.LIMIT_OPTIONS_BYTES.last()) {
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
                     }
                 }
             }
@@ -230,7 +179,11 @@ fun SettingsScreen(
         }
     }
 
-    LiquidGlassBackdrop(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(XBackground),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxHeight()
@@ -240,13 +193,11 @@ fun SettingsScreen(
         ) {
             SettingsTopBar(onBack = onBack)
             HorizontalDivider(
-                thickness = Dp.Hairline,
-                color = GlassInsetDividerColor,
-                modifier = Modifier.alpha(dividerAlpha),
+                thickness = 0.5.dp,
+                color = XDivider,
             )
 
             LazyColumn(
-                state = listState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -267,19 +218,19 @@ fun SettingsScreen(
                         CardDivider(insetStart = 16.dp)
                         StorageDetailRow(
                             icon = MovraIcon.Image,
-                            dotColor = MaterialTheme.colorScheme.tertiary,
+                            dotColor = XBlue,
                             title = "Images",
                             bytes = cacheStats.imageBytes,
                         )
                         StorageDetailRow(
                             icon = MovraIcon.Video,
-                            dotColor = MaterialTheme.colorScheme.primary,
+                            dotColor = XTextPrimary,
                             title = "Videos",
                             bytes = cacheStats.videoBytes,
                         )
                         StorageDetailRow(
                             icon = MovraIcon.File,
-                            dotColor = MaterialTheme.colorScheme.secondary,
+                            dotColor = XTextSecondary,
                             title = "Documents & previews",
                             bytes = cacheStats.documentBytes,
                         )
@@ -357,12 +308,12 @@ fun SettingsScreen(
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.errorContainer)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(XRedContainer)
                                     .border(
                                         width = 0.5.dp,
-                                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.22f),
-                                        shape = RoundedCornerShape(12.dp),
+                                        color = XRed.copy(alpha = 0.28f),
+                                        shape = RoundedCornerShape(10.dp),
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -370,7 +321,7 @@ fun SettingsScreen(
                                     icon = MovraIcon.LogOut,
                                     contentDescription = null,
                                     size = 20.dp,
-                                    tint = MaterialTheme.colorScheme.error,
+                                    tint = XRed,
                                 )
                             }
                             Spacer(modifier = Modifier.width(14.dp))
@@ -378,13 +329,13 @@ fun SettingsScreen(
                                 Text(
                                     text = "Sign out",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.error,
+                                    color = XRed,
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = "Log out of your Telegram account.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = XTextSecondary,
                                 )
                             }
                         }
@@ -413,22 +364,27 @@ fun SettingsScreen(
 private fun SettingsCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    LiquidGlassSurface(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        shape = SettingsCardShape,
-    ) {
-        Column(content = content)
-    }
+            .padding(horizontal = 16.dp)
+            .clip(SettingsCardShape)
+            .background(XSurface)
+            .border(
+                width = 0.5.dp,
+                color = XDivider,
+                shape = SettingsCardShape,
+            ),
+        content = content,
+    )
 }
 
 @Composable
 private fun CardDivider(insetStart: Dp = 70.dp) {
     HorizontalDivider(
         modifier = Modifier.padding(start = insetStart, end = 16.dp),
-        thickness = Dp.Hairline,
-        color = GlassInsetDividerColor,
+        thickness = 0.5.dp,
+        color = XDivider,
     )
 }
 
@@ -439,53 +395,56 @@ private fun SettingsDialog(
     dismissLabel: String,
     onDismiss: () -> Unit,
     confirmLabel: String? = null,
-    confirmColor: Color = MaterialTheme.colorScheme.primary,
+    confirmColor: Color = XBlue,
     onConfirm: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismissRequest) {
-        LiquidGlassSurface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = SettingsDialogShape,
-            tintColor = SettingsDialogTint,
-        ) {
-            Column(
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(SettingsDialogShape)
+                .background(XSurface)
+                .border(
+                    width = 1.dp,
+                    color = XDivider,
+                    shape = SettingsDialogShape,
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-                content()
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                .padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = XTextPrimary,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            content()
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(
+                    onClick = onDismiss,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = XTextSecondary,
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
+                    Text(text = dismissLabel, style = MaterialTheme.typography.labelLarge)
+                }
+                if (confirmLabel != null && onConfirm != null) {
+                    Spacer(modifier = Modifier.width(4.dp))
                     TextButton(
-                        onClick = onDismiss,
+                        onClick = onConfirm,
                         shape = CircleShape,
                         colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            contentColor = confirmColor,
                         ),
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        Text(text = dismissLabel, style = MaterialTheme.typography.labelLarge)
-                    }
-                    if (confirmLabel != null && onConfirm != null) {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        TextButton(
-                            onClick = onConfirm,
-                            shape = CircleShape,
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = confirmColor,
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(text = confirmLabel, style = MaterialTheme.typography.labelLarge)
-                        }
+                        Text(text = confirmLabel, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -507,9 +466,9 @@ private fun cacheSizeLabel(bytes: Long): String {
 private fun StorageOverview(stats: CacheStats) {
     val limit = stats.limitBytes.coerceAtLeast(1L).toFloat()
     val totalFraction = (stats.totalBytes.toFloat() / limit).coerceIn(0f, 1f)
-    val imageColor = MaterialTheme.colorScheme.tertiary
-    val videoColor = MaterialTheme.colorScheme.primary
-    val documentColor = MaterialTheme.colorScheme.secondary
+    val imageColor = XBlue
+    val videoColor = XTextPrimary
+    val documentColor = XTextSecondary
 
     Column(
         modifier = Modifier
@@ -525,7 +484,7 @@ private fun StorageOverview(stats: CacheStats) {
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontFeatureSettings = "tnum",
                 ),
-                color = MaterialTheme.colorScheme.onBackground,
+                color = XTextPrimary,
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
@@ -533,7 +492,7 @@ private fun StorageOverview(stats: CacheStats) {
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontFeatureSettings = "tnum",
                 ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = XTextSecondary,
                 modifier = Modifier
                     .weight(1f)
                     .padding(bottom = 3.dp),
@@ -544,20 +503,20 @@ private fun StorageOverview(stats: CacheStats) {
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFeatureSettings = "tnum",
                 ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = XTextSecondary,
                 modifier = Modifier.padding(bottom = 3.dp),
             )
         }
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Segmented horizontal bar across Images (Emerald), Videos (Bone Ivory), Documents (Secondary).
+        // Segmented horizontal bar across Images (X Blue), Videos (Crisp White), Documents (Muted Gray).
         val categorySum = (stats.imageBytes + stats.videoBytes + stats.documentBytes).coerceAtLeast(0L)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(RoundedCornerShape(3.dp))
-                .background(Color.White.copy(alpha = 0.08f)),
+                .background(XDivider),
         ) {
             if (categorySum > 0L && totalFraction > 0f) {
                 val imageWeight = (stats.imageBytes.toFloat() / categorySum.toFloat()) * totalFraction
@@ -764,12 +723,12 @@ private fun SettingsSwitchRow(
             checked = checked,
             onCheckedChange = null,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onTertiary,
-                checkedTrackColor = MaterialTheme.colorScheme.tertiary,
-                checkedBorderColor = MaterialTheme.colorScheme.tertiary,
-                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                checkedThumbColor = Color.White,
+                checkedTrackColor = XBlue,
+                checkedBorderColor = XBlue,
+                uncheckedThumbColor = XTextSecondary,
+                uncheckedTrackColor = XWell,
+                uncheckedBorderColor = XDivider,
             ),
         )
     }
@@ -780,12 +739,12 @@ private fun IconWell(icon: MovraIcon) {
     Box(
         modifier = Modifier
             .size(40.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.06f))
+            .clip(RoundedCornerShape(10.dp))
+            .background(XWell)
             .border(
                 width = 0.5.dp,
-                color = Color.White.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(12.dp),
+                color = XDivider,
+                shape = RoundedCornerShape(10.dp),
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -793,7 +752,7 @@ private fun IconWell(icon: MovraIcon) {
             icon = icon,
             contentDescription = null,
             size = 20.dp,
-            tint = MaterialTheme.colorScheme.onSurface,
+            tint = XTextPrimary,
         )
     }
 }
@@ -803,26 +762,25 @@ private fun SettingsTopBar(onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .padding(start = 16.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
+            .heightIn(min = 56.dp)
+            .padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LiquidGlassOrb(
+        IconButton(
             onClick = onBack,
-            contentDescription = "Back",
-            size = 48.dp,
+            modifier = Modifier.size(48.dp),
         ) {
             MovraIcon(
                 icon = MovraIcon.Back,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
+                contentDescription = "Back",
+                tint = XTextPrimary,
             )
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = "Settings",
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
+            color = XTextPrimary,
         )
     }
 }
@@ -833,8 +791,8 @@ private fun SectionLabel(text: String) {
         text = text.uppercase(),
         style = MaterialTheme.typography.labelSmall,
         letterSpacing = 1.4.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp),
+        color = XTextSecondary,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
     )
 }
 
@@ -887,11 +845,12 @@ private fun PickerOptionRow(
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(
-                color = if (selected) {
-                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
-                } else {
-                    Color.Transparent
-                },
+                color = if (selected) XBlueContainer else Color.Transparent,
+                shape = RoundedCornerShape(10.dp),
+            )
+            .border(
+                width = if (selected) 0.5.dp else 0.dp,
+                color = if (selected) XBlue.copy(alpha = 0.4f) else Color.Transparent,
                 shape = RoundedCornerShape(10.dp),
             )
             .clickable(role = Role.Button, onClick = onClick)
@@ -908,7 +867,7 @@ private fun PickerOptionRow(
             color = if (selected) {
                 MaterialTheme.colorScheme.onTertiaryContainer
             } else {
-                MaterialTheme.colorScheme.onBackground
+                XTextPrimary
             },
             modifier = Modifier.weight(1f),
         )
@@ -917,7 +876,7 @@ private fun PickerOptionRow(
                 icon = MovraIcon.Check,
                 contentDescription = "Selected",
                 size = 18.dp,
-                tint = MaterialTheme.colorScheme.tertiary,
+                tint = XBlue,
             )
         }
     }
@@ -935,16 +894,12 @@ private fun MovraAboutRow(versionName: String) {
         Box(
             modifier = Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFF18181E), Color(0xFF070709)),
-                    ),
-                )
+                .clip(RoundedCornerShape(10.dp))
+                .background(XBackground)
                 .border(
-                    width = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                    shape = RoundedCornerShape(12.dp),
+                    width = 1.dp,
+                    color = XDivider,
+                    shape = RoundedCornerShape(10.dp),
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -960,7 +915,7 @@ private fun MovraAboutRow(versionName: String) {
             Text(
                 text = "MOVRA",
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = XTextPrimary,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
@@ -968,7 +923,7 @@ private fun MovraAboutRow(versionName: String) {
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontFeatureSettings = "tnum",
                 ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = XTextSecondary,
             )
         }
     }
