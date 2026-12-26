@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -49,16 +51,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.movra.android.BuildConfig
+import com.movra.android.R
+import com.movra.android.data.PLAYBACK_SPEED_OPTIONS
+import com.movra.android.data.formatPlaybackSpeed
 import com.movra.android.domain.AppUpdateState
 import com.movra.android.domain.CachePolicy
 import com.movra.android.domain.CacheStats
+import com.movra.android.domain.ChatListItem
 import com.movra.android.domain.MediaMapper
 import com.movra.android.ui.components.MovraIcon
 
@@ -78,11 +87,19 @@ fun SettingsScreen(
     onClearCache: () -> Unit = {},
     hideTextMessages: Boolean = false,
     onToggleHideTextMessages: () -> Unit = {},
+    playbackSpeed: Float = 1.0f,
+    onSelectPlaybackSpeed: (Float) -> Unit = {},
+    autoDownloadChatIds: Set<Long> = emptySet(),
+    availableChats: List<ChatListItem> = emptyList(),
+    onToggleAutoDownloadChat: (Long) -> Unit = {},
+    onClearAutoDownloadChats: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onBack() }
     var showClearConfirm by remember { mutableStateOf(false) }
     var showLimitPicker by remember { mutableStateOf(false) }
+    var showSpeedPicker by remember { mutableStateOf(false) }
+    var showAutoDownloadPicker by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val isScrolled by remember {
         derivedStateOf {
@@ -191,6 +208,81 @@ fun SettingsScreen(
         }
     }
 
+    if (showSpeedPicker) {
+        SettingsDialog(
+            onDismissRequest = { showSpeedPicker = false },
+            title = "Default playback speed",
+            dismissLabel = "Cancel",
+            onDismiss = { showSpeedPicker = false },
+        ) {
+            Column {
+                PLAYBACK_SPEED_OPTIONS.forEach { option ->
+                    val selected = option == playbackSpeed
+                    PickerOptionRow(
+                        label = formatPlaybackSpeed(option),
+                        selected = selected,
+                        tabular = true,
+                        onClick = {
+                            showSpeedPicker = false
+                            onSelectPlaybackSpeed(option)
+                        },
+                    )
+                    if (option != PLAYBACK_SPEED_OPTIONS.last()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAutoDownloadPicker) {
+        SettingsDialog(
+            onDismissRequest = { showAutoDownloadPicker = false },
+            title = "Auto-download chats",
+            confirmLabel = if (autoDownloadChatIds.isNotEmpty()) "Clear all" else null,
+            onConfirm = if (autoDownloadChatIds.isNotEmpty()) {
+                {
+                    onClearAutoDownloadChats()
+                    showAutoDownloadPicker = false
+                }
+            } else null,
+            dismissLabel = "Done",
+            onDismiss = { showAutoDownloadPicker = false },
+        ) {
+            if (availableChats.isEmpty()) {
+                Text(
+                    text = "No chats loaded yet. Open the chat list first to choose chats for auto-download.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Column {
+                    Text(
+                        text = "New incoming media from selected chats downloads automatically.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp),
+                    ) {
+                        items(availableChats, key = { it.chatId }) { chat ->
+                            val selected = chat.chatId in autoDownloadChatIds
+                            PickerOptionRow(
+                                label = chat.title.ifBlank { "Chat" },
+                                selected = selected,
+                                onClick = { onToggleAutoDownloadChat(chat.chatId) },
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -221,21 +313,7 @@ fun SettingsScreen(
                 item(key = "section-about") {
                     SectionLabel("About")
                     SettingsCard {
-                        InfoRow(
-                            icon = MovraIcon.Chat,
-                            title = "MOVRA",
-                            subtitle = "Version ${BuildConfig.VERSION_NAME}",
-                            tabularSubtitle = true,
-                        )
-                        CardDivider()
-                        AppUpdateSection(
-                            state = updateState,
-                            currentVersion = BuildConfig.VERSION_NAME,
-                            onCheck = onCheckUpdate,
-                            onDownload = onDownloadUpdate,
-                            onRetry = onRetryUpdate,
-                            inCard = true,
-                        )
+                        MovraAboutRow(versionName = BuildConfig.VERSION_NAME)
                     }
                 }
 
@@ -292,6 +370,19 @@ fun SettingsScreen(
                     }
                 }
 
+                item(key = "section-playback") {
+                    SectionLabel("Playback")
+                    SettingsCard {
+                        SettingsActionRow(
+                            icon = MovraIcon.Video,
+                            title = "Playback speed",
+                            subtitle = "Default speed when playing videos.",
+                            trailing = formatPlaybackSpeed(playbackSpeed),
+                            onClick = { showSpeedPicker = true },
+                        )
+                    }
+                }
+
                 item(key = "section-chats") {
                     SectionLabel("Chats")
                     SettingsCard {
@@ -305,6 +396,22 @@ fun SettingsScreen(
                             },
                             checked = hideTextMessages,
                             onToggle = onToggleHideTextMessages,
+                        )
+                        CardDivider()
+                        SettingsActionRow(
+                            icon = MovraIcon.Download,
+                            title = "Auto-download",
+                            subtitle = if (autoDownloadChatIds.isEmpty()) {
+                                "Automatically save new media from selected chats."
+                            } else {
+                                "Saving new media from ${autoDownloadChatIds.size} ${if (autoDownloadChatIds.size == 1) "chat" else "chats"}."
+                            },
+                            trailing = if (autoDownloadChatIds.isEmpty()) {
+                                "Off"
+                            } else {
+                                "${autoDownloadChatIds.size} ${if (autoDownloadChatIds.size == 1) "chat" else "chats"}"
+                            },
+                            onClick = { showAutoDownloadPicker = true },
                         )
                     }
                 }
@@ -357,31 +464,16 @@ fun SettingsScreen(
                     }
                 }
 
-                item(key = "section-soon") {
-                    SectionLabel("Coming soon")
-                    SettingsCard(muted = true) {
-                        ComingSoonRow(
-                            icon = MovraIcon.Download,
-                            title = "Auto-download",
-                            subtitle = "Save new media from chosen chats automatically.",
-                        )
-                        CardDivider(insetStart = 60.dp)
-                        ComingSoonRow(
-                            icon = MovraIcon.Image,
-                            title = "Media filters",
-                            subtitle = "Show only photos, videos, or files in a chat.",
-                        )
-                        CardDivider(insetStart = 60.dp)
-                        ComingSoonRow(
-                            icon = MovraIcon.Video,
-                            title = "Playback speed",
-                            subtitle = "Watch videos faster or slower.",
-                        )
-                        CardDivider(insetStart = 60.dp)
-                        ComingSoonRow(
-                            icon = MovraIcon.Settings,
-                            title = "Theme",
-                            subtitle = "Choose light, dark, or follow the system.",
+                item(key = "section-update") {
+                    SectionLabel("App update")
+                    SettingsCard {
+                        AppUpdateSection(
+                            state = updateState,
+                            currentVersion = BuildConfig.VERSION_NAME,
+                            onCheck = onCheckUpdate,
+                            onDownload = onDownloadUpdate,
+                            onRetry = onRetryUpdate,
+                            inCard = true,
                         )
                     }
                 }
@@ -869,58 +961,101 @@ private fun InfoRow(
 }
 
 @Composable
-private fun ComingSoonRow(
-    icon: MovraIcon,
-    title: String,
-    subtitle: String,
+private fun PickerOptionRow(
+    label: String,
+    selected: Boolean,
+    tabular: Boolean = false,
+    onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                color = if (selected) {
+                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
+                } else {
+                    Color.Transparent
+                },
+                shape = RoundedCornerShape(10.dp),
+            )
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = if (tabular) {
+                MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
+            } else {
+                MaterialTheme.typography.titleSmall
+            },
+            color = if (selected) {
+                MaterialTheme.colorScheme.onTertiaryContainer
+            } else {
+                MaterialTheme.colorScheme.onBackground
+            },
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            MovraIcon(
+                icon = MovraIcon.Check,
+                contentDescription = "Selected",
+                size = 18.dp,
+                tint = MaterialTheme.colorScheme.tertiary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MovraAboutRow(versionName: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFF1D0E12), Color(0xFF0B0708)),
+                    ),
+                )
+                .border(
+                    width = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    shape = RoundedCornerShape(12.dp),
+                ),
             contentAlignment = Alignment.Center,
         ) {
-            MovraIcon(
-                icon = icon,
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_foreground),
                 contentDescription = null,
-                size = 16.dp,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(64.dp),
             )
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = title,
+                text = "MOVRA",
                 style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "Version $versionName",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFeatureSettings = "tnum",
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-            )
         }
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = "Soon",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .border(
-                    width = Dp.Hairline,
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                    shape = RoundedCornerShape(6.dp),
-                )
-                .padding(horizontal = 8.dp, vertical = 2.dp),
-        )
     }
 }

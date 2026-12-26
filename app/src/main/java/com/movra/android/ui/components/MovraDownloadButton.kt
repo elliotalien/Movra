@@ -72,15 +72,11 @@ fun MovraDownloadButton(
         label = "downloadButtonScale",
     )
 
-    val overlayAccent = if (colors.tertiary.luminance() > 0.35f) {
-        colors.tertiary
-    } else {
-        Color(0xFF56D6A5)
-    }
+    val overlayAccent = colors.tertiary
 
     val targetBackground = when (status) {
         DownloadStatus.FAILED -> colors.errorContainer
-        DownloadStatus.DONE -> if (isDark) colors.tertiaryContainer else Color(0xFFFAF9F5)
+        DownloadStatus.DONE -> colors.tertiaryContainer
         DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING -> Color.Black.copy(alpha = 0.62f)
         else -> Color.Black.copy(alpha = 0.56f)
     }
@@ -90,7 +86,7 @@ fun MovraDownloadButton(
         else -> Color.White
     }
     val targetBorder = when (status) {
-        DownloadStatus.DONE -> if (isDark) colors.tertiary.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.08f)
+        DownloadStatus.DONE -> colors.tertiary.copy(alpha = 0.45f)
         DownloadStatus.FAILED -> colors.error.copy(alpha = 0.25f)
         else -> Color.White.copy(alpha = 0.18f)
     }

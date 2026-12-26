@@ -674,28 +674,18 @@ private fun ChatRow(chat: ChatListItem, onClick: () -> Unit) {
     }
 }
 
-private val LightAvatarTones = listOf(
-    Color(0xFFEAE7DF), // warm stone
-    Color(0xFFE0E6DF), // pale sage
-    Color(0xFFEDE5D8), // warm sand
-    Color(0xFFDDE3DF), // slate moss
-    Color(0xFFE8E1DA), // soft clay
-    Color(0xFFE4E6E0), // cool parchment
-)
-
 private val DarkAvatarTones = listOf(
-    Color(0xFF232B27), // deep slate
-    Color(0xFF1F2B25), // deep sage
-    Color(0xFF2B2822), // deep umber
-    Color(0xFF1E2827), // deep moss
-    Color(0xFF2A2421), // deep clay
-    Color(0xFF222923), // deep lichen
+    Color(0xFF26161A), // dark oxblood
+    Color(0xFF2E171D), // deep crimson
+    Color(0xFF251A1C), // warm charcoal
+    Color(0xFF2C181B), // dried rose
+    Color(0xFF221518), // obsidian wine
+    Color(0xFF2A191E), // muted garnet
 )
 
-private fun editorialAvatarFill(chatId: Long, isDark: Boolean): Color {
-    val palette = if (isDark) DarkAvatarTones else LightAvatarTones
-    val index = (((chatId % palette.size) + palette.size) % palette.size).toInt()
-    return palette[index]
+private fun editorialAvatarFill(chatId: Long, @Suppress("UNUSED_PARAMETER") isDark: Boolean): Color {
+    val index = (((chatId % DarkAvatarTones.size) + DarkAvatarTones.size) % DarkAvatarTones.size).toInt()
+    return DarkAvatarTones[index]
 }
 
 @Composable

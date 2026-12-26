@@ -33,7 +33,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -82,6 +85,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import com.movra.android.data.formatPlaybackSpeed
 import com.movra.android.domain.MediaRequest
 import com.movra.android.domain.MediaRuntime
 import com.movra.android.domain.SaveKind
@@ -100,6 +104,8 @@ import java.util.Locale
 @Composable
 internal fun VideoPlayerScreen(
     request: MediaRequest,
+    playbackSpeed: Float = 1.0f,
+    onPlaybackSpeedChange: (Float) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -158,8 +164,13 @@ internal fun VideoPlayerScreen(
                 }
             }
             prepare()
+            setPlaybackSpeed(playbackSpeed)
             playWhenReady = true
         }
+    }
+
+    LaunchedEffect(player, playbackSpeed) {
+        player.setPlaybackSpeed(playbackSpeed)
     }
 
     DisposableEffect(player, request) {
@@ -471,6 +482,47 @@ internal fun VideoPlayerScreen(
                                     size = 22.dp,
                                     tint = Color.White,
                                 )
+                            }
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .widthIn(min = 48.dp)
+                                    .clip(CircleShape)
+                                    .clickable(role = Role.Button) {
+                                        val cycle = listOf(1.0f, 1.25f, 1.5f, 2.0f, 0.5f, 0.75f)
+                                        val idx = cycle.indexOf(playbackSpeed)
+                                        val next = if (idx >= 0) cycle[(idx + 1) % cycle.size] else 1.0f
+                                        onPlaybackSpeedChange(next)
+                                        controlsVisible = true
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color.Black.copy(alpha = 0.34f))
+                                        .border(
+                                            1.dp,
+                                            Color.White.copy(alpha = 0.18f),
+                                            RoundedCornerShape(8.dp),
+                                        )
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = formatPlaybackSpeed(playbackSpeed),
+                                        color = if (playbackSpeed != 1.0f) {
+                                            MaterialTheme.colorScheme.tertiary
+                                        } else {
+                                            Color.White
+                                        },
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.Medium,
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                    )
+                                }
                             }
                             Spacer(modifier = Modifier.weight(1f))
                             Text(

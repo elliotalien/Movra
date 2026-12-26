@@ -14,6 +14,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -56,12 +58,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.movra.android.domain.ChatViewModel
+import com.movra.android.domain.MediaFilter
+import com.movra.android.domain.matchesFilter
 import com.movra.android.ui.components.MediaMessage
 import com.movra.android.ui.components.MovraEmptyState
 import com.movra.android.ui.components.MovraErrorBanner
@@ -74,18 +79,25 @@ fun ChatScreen(
     title: String = "",
     onBack: () -> Unit,
     hideTextMessages: Boolean = false,
+    autoDownloadEnabled: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
     val messages by viewModel.messages.collectAsState()
-    val visibleMessages = remember(messages, hideTextMessages) {
-        if (hideTextMessages) {
-            messages
-                .filter { it.media != null }
-                .map { it.copy(text = null) }
-        } else {
-            messages
-        }
+    var selectedFilter by remember(viewModel.chatId) { mutableStateOf(MediaFilter.ALL) }
+    val visibleMessages = remember(messages, hideTextMessages, selectedFilter) {
+        messages
+            .filter { it.matchesFilter(selectedFilter) }
+            .let { list ->
+                if (hideTextMessages || selectedFilter != MediaFilter.ALL) {
+                    list.filter { it.media != null }
+                        .let { mediaOnly ->
+                            if (hideTextMessages) mediaOnly.map { it.copy(text = null) } else mediaOnly
+                        }
+                } else {
+                    list
+                }
+            }
     }
     val error by viewModel.error.collectAsState()
     val listState = rememberLazyListState()
@@ -150,8 +162,16 @@ fun ChatScreen(
                 title = title,
                 onBack = onBack,
                 hideTextMessages = hideTextMessages,
+                autoDownloadEnabled = autoDownloadEnabled,
                 elevated = topBarElevated,
             )
+
+            if (messages.isNotEmpty()) {
+                MediaFilterStrip(
+                    selected = selectedFilter,
+                    onSelect = { selectedFilter = it },
+                )
+            }
 
             if (error != null && messages.isNotEmpty()) {
                 MovraErrorBanner(
@@ -180,12 +200,23 @@ fun ChatScreen(
                     }
                     messages.isEmpty() -> ChatSkeleton()
                     visibleMessages.isEmpty() -> {
-                        MovraEmptyState(
-                            icon = MovraIcon.File,
-                            title = "No media in this chat",
-                            body = "Text messages are hidden. Turn off Hide text messages in Settings to see them.",
-                            modifier = Modifier.align(Alignment.Center),
-                        )
+                        if (selectedFilter != MediaFilter.ALL) {
+                            MovraEmptyState(
+                                icon = MovraIcon.File,
+                                title = "No ${selectedFilter.label.lowercase()} in this chat",
+                                body = "Try another filter or view all messages in this chat.",
+                                actionLabel = "Show all",
+                                onAction = { selectedFilter = MediaFilter.ALL },
+                                modifier = Modifier.align(Alignment.Center),
+                            )
+                        } else {
+                            MovraEmptyState(
+                                icon = MovraIcon.File,
+                                title = "No media in this chat",
+                                body = "Text messages are hidden. Turn off Hide text messages in Settings to see them.",
+                                modifier = Modifier.align(Alignment.Center),
+                            )
+                        }
                     }
                     else -> {
                         LazyColumn(
@@ -233,6 +264,7 @@ internal fun ChatTopBar(
     title: String,
     onBack: () -> Unit,
     hideTextMessages: Boolean = false,
+    autoDownloadEnabled: Boolean = false,
     elevated: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -270,34 +302,91 @@ internal fun ChatTopBar(
                 )
             }
             Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = title.ifBlank { "Chat" },
-                style = MaterialTheme.typography.titleLarge,
-                color = colors.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (hideTextMessages) {
-                Spacer(modifier = Modifier.width(8.dp))
-                Surface(
-                    shape = CircleShape,
-                    color = colors.surfaceVariant,
-                    contentColor = colors.onSurfaceVariant,
-                    border = BorderStroke(Dp.Hairline, colors.outlineVariant),
-                ) {
-                    Text(
-                        text = "Media only",
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                    )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title.ifBlank { "Chat" },
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (hideTextMessages || autoDownloadEnabled) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (hideTextMessages) {
+                            QuietBarBadge("Media only")
+                        }
+                        if (autoDownloadEnabled) {
+                            QuietBarBadge("Auto-save")
+                        }
+                    }
                 }
             }
         }
         HorizontalDivider(
             thickness = Dp.Hairline,
             color = dividerColor,
+        )
+    }
+}
+
+@Composable
+private fun QuietBarBadge(label: String) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = CircleShape,
+        color = colors.surfaceVariant,
+        contentColor = colors.onSurfaceVariant,
+        border = BorderStroke(Dp.Hairline, colors.outlineVariant),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+    }
+}
+
+@Composable
+private fun MediaFilterStrip(
+    selected: MediaFilter,
+    onSelect: (MediaFilter) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier = Modifier.fillMaxWidth()) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(MediaFilter.entries, key = { it.name }) { filter ->
+                val isSelected = filter == selected
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isSelected) colors.primary else colors.surface,
+                    contentColor = if (isSelected) colors.onPrimary else colors.onSurfaceVariant,
+                    border = if (isSelected) null else BorderStroke(Dp.Hairline, colors.outlineVariant),
+                    modifier = Modifier
+                        .heightIn(min = 36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(role = Role.Tab) { onSelect(filter) },
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = filter.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+        HorizontalDivider(
+            thickness = Dp.Hairline,
+            color = colors.outlineVariant.copy(alpha = 0.6f),
         )
     }
 }

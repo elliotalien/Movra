@@ -7,10 +7,16 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.core.view.WindowCompat
+import com.movra.android.data.DisplaySettingsStore
 import com.movra.android.domain.MediaRequest
 import com.movra.android.domain.SaveKind
 import com.movra.android.ui.theme.MovraTheme
+import kotlinx.coroutines.launch
 import android.graphics.Color as AndroidColor
 
 /**
@@ -42,8 +48,15 @@ class VideoPlayerActivity : ComponentActivity() {
 
         setContent {
             MovraTheme(darkTheme = true) {
+                val displaySettings = remember { DisplaySettingsStore(this@VideoPlayerActivity) }
+                val scope = rememberCoroutineScope()
+                val playbackSpeed by displaySettings.playbackSpeed.collectAsState()
                 VideoPlayerScreen(
                     request = request,
+                    playbackSpeed = playbackSpeed,
+                    onPlaybackSpeedChange = { speed ->
+                        scope.launch { displaySettings.setPlaybackSpeed(speed) }
+                    },
                     onDismiss = { finish() },
                 )
             }

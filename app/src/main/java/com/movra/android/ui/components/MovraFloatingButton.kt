@@ -53,10 +53,9 @@ fun MovraFloatingButton(
         label = "floatingButtonScale",
     )
     val colors = MaterialTheme.colorScheme
-    val isDark = colors.background.luminance() < 0.45f
-    val surface = if (isDark) colors.surfaceContainerHigh else Color(0xFFF9F4E8)
+    val surface = colors.surfaceContainerHigh
     val border = colors.outlineVariant
-    val iconTint = if (isDark) colors.onSurface else Color(0xFF222723)
+    val iconTint = colors.onSurface
 
     Box(
         modifier = modifier
@@ -84,8 +83,8 @@ fun MovraFloatingButton(
                 .shadow(
                     elevation = 2.dp,
                     shape = CircleShape,
-                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.24f else 0.08f),
-                    spotColor = Color.Black.copy(alpha = if (isDark) 0.28f else 0.10f),
+                    ambientColor = Color.Black.copy(alpha = 0.24f),
+                    spotColor = Color.Black.copy(alpha = 0.28f),
                 )
                 .clip(CircleShape)
                 .background(surface)

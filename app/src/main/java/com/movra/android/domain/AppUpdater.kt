@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.movra.android.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -206,11 +208,13 @@ class AppUpdateViewModel(
     val state: StateFlow<AppUpdateState> = _state.asStateFlow()
 
     private var checked = false
+    private var upToDateResetJob: Job? = null
 
     /** Checks GitHub for a newer release. Stays Idle when none exists. */
     fun check(force: Boolean = false) {
         if (!force && checked) return
         if (_state.value is AppUpdateState.Downloading || _state.value is AppUpdateState.Ready) return
+        upToDateResetJob?.cancel()
         checked = true
         val manual = force
         if (manual) _state.value = AppUpdateState.Checking
@@ -221,6 +225,12 @@ class AppUpdateViewModel(
                     _state.value = AppUpdateState.Available(release)
                 } else if (manual) {
                     _state.value = AppUpdateState.UpToDate
+                    upToDateResetJob = viewModelScope.launch {
+                        delay(3_000L)
+                        if (_state.value is AppUpdateState.UpToDate) {
+                            _state.value = AppUpdateState.Idle
+                        }
+                    }
                 } else if (_state.value !is AppUpdateState.Available) {
                     _state.value = AppUpdateState.Idle
                 }

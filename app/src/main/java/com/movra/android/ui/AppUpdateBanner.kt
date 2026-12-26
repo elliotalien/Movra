@@ -198,13 +198,15 @@ internal fun AppUpdateBanner(
                 .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val isActiveDownload = state is AppUpdateState.Downloading || state is AppUpdateState.Ready
+            val isGreenAccent = state is AppUpdateState.Downloading ||
+                state is AppUpdateState.Ready ||
+                state is AppUpdateState.UpToDate
             Box(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(
-                        if (isActiveDownload) {
+                        if (isGreenAccent) {
                             MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f)
                         } else {
                             MaterialTheme.colorScheme.surfaceVariant
@@ -212,7 +214,7 @@ internal fun AppUpdateBanner(
                     )
                     .border(
                         width = 0.5.dp,
-                        color = if (isActiveDownload) {
+                        color = if (isGreenAccent) {
                             MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f)
                         } else {
                             MaterialTheme.colorScheme.outlineVariant
@@ -222,10 +224,14 @@ internal fun AppUpdateBanner(
                 contentAlignment = Alignment.Center,
             ) {
                 MovraIcon(
-                    icon = if (state is AppUpdateState.Ready) MovraIcon.Check else MovraIcon.Download,
+                    icon = if (state is AppUpdateState.Ready || state is AppUpdateState.UpToDate) {
+                        MovraIcon.Check
+                    } else {
+                        MovraIcon.Download
+                    },
                     contentDescription = null,
                     size = 20.dp,
-                    tint = if (isActiveDownload) {
+                    tint = if (isGreenAccent) {
                         MaterialTheme.colorScheme.tertiary
                     } else {
                         MaterialTheme.colorScheme.onSurface
@@ -245,9 +251,15 @@ internal fun AppUpdateBanner(
                     }
                     AppUpdateState.UpToDate -> {
                         Text(
-                            text = "You have the latest version",
+                            text = "Up to date",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "You have the latest version.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     is AppUpdateState.Available -> {
@@ -371,10 +383,6 @@ internal fun AppUpdateBanner(
                 is AppUpdateState.Failed -> {
                     Spacer(modifier = Modifier.width(4.dp))
                     BannerAction("Retry", onRetry)
-                }
-                AppUpdateState.UpToDate -> {
-                    Spacer(modifier = Modifier.width(4.dp))
-                    BannerAction("Check", onRetry)
                 }
                 else -> Unit
             }

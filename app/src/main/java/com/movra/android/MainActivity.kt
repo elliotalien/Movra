@@ -41,6 +41,7 @@ import com.movra.android.data.PendingJobsStore
 import com.movra.android.domain.AppUpdateViewModel
 import com.movra.android.domain.AuthUiState
 import com.movra.android.domain.AuthViewModel
+import com.movra.android.domain.AutoDownloadWatcher
 import com.movra.android.domain.ChatListViewModel
 import com.movra.android.domain.ChatViewModel
 import com.movra.android.domain.DownloadManager
@@ -82,6 +83,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
+            val displaySettings = remember { DisplaySettingsStore(this@MainActivity, tdScope) }
             MovraTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -131,8 +133,14 @@ class MainActivity : ComponentActivity() {
 
                         val mediaSaver = remember { MediaStoreSaver.create(this@MainActivity) }
                         val historyStore = remember { DownloadHistoryStore(this@MainActivity, tdScope) }
-                        val displaySettings = remember { DisplaySettingsStore(this@MainActivity, tdScope) }
                         val hideTextMessages by displaySettings.hideTextMessages.collectAsState()
+                        val playbackSpeed by displaySettings.playbackSpeed.collectAsState()
+                        val autoDownloadChatIds by displaySettings.autoDownloadChatIds.collectAsState()
+                        val chats by chatListViewModel.chats.collectAsState()
+                        val archivedChats by chatListViewModel.archivedChats.collectAsState()
+                        val allAvailableChats = remember(chats, archivedChats) {
+                            (chats + archivedChats).distinctBy { it.chatId }
+                        }
                         val pendingStore = remember { PendingJobsStore(this@MainActivity, tdScope) }
                         val app = application as MovraApplication
                         val mediaCache = remember { app.mediaCache }
@@ -199,6 +207,13 @@ class MainActivity : ComponentActivity() {
                             downloadManager.failures.collect { failure ->
                                 notifier.notifyFailed(failure.fileId, failure.name, failure.error)
                             }
+                        }
+                        LaunchedEffect(client, downloadManager, displaySettings) {
+                            AutoDownloadWatcher(
+                                client = client,
+                                downloadManager = downloadManager,
+                                enabledChatIds = { displaySettings.autoDownloadChatIds.value },
+                            ).watch()
                         }
                         LaunchedEffect(authState) {
                             if (!restoredPending) {
@@ -268,6 +283,24 @@ class MainActivity : ComponentActivity() {
                                             displaySettings.setHideTextMessages(!hideTextMessages)
                                         }
                                     },
+                                    playbackSpeed = playbackSpeed,
+                                    onSelectPlaybackSpeed = { speed ->
+                                        composeScope.launch {
+                                            displaySettings.setPlaybackSpeed(speed)
+                                        }
+                                    },
+                                    autoDownloadChatIds = autoDownloadChatIds,
+                                    availableChats = allAvailableChats,
+                                    onToggleAutoDownloadChat = { chatId ->
+                                        composeScope.launch {
+                                            displaySettings.toggleAutoDownloadChat(chatId)
+                                        }
+                                    },
+                                    onClearAutoDownloadChats = {
+                                        composeScope.launch {
+                                            displaySettings.clearAutoDownloadChats()
+                                        }
+                                    },
                                     cacheStats = cacheStats,
                                     onSelectCacheLimit = { newLimit ->
                                         composeScope.launch {
@@ -318,13 +351,13 @@ class MainActivity : ComponentActivity() {
                                         key = "chat-$selected",
                                         factory = chatFactory,
                                     )
-                                    val chats by chatListViewModel.chats.collectAsState()
-                                    val chatTitle = chats.firstOrNull { it.chatId == selected }?.title ?: ""
+                                    val chatTitle = allAvailableChats.firstOrNull { it.chatId == selected }?.title ?: ""
                                     LaunchedEffect(selected) { chatViewModel.loadInitial() }
                                     ChatScreen(
                                         viewModel = chatViewModel,
                                         title = chatTitle,
                                         hideTextMessages = hideTextMessages,
+                                        autoDownloadEnabled = selected in autoDownloadChatIds,
                                         onBack = { selectedChatId = null }
                                     )
                                 }
