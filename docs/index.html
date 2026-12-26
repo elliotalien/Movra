@@ -3,15 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MOVRA — Telegram Media Client for Android</title>
+  <title>MOVRA — Save Telegram media cleanly</title>
   <meta
     name="description"
-    content="Native Kotlin + Jetpack Compose Telegram media client built on TDLib. True-black OLED UI, server-side media counts, one-click ZIP exports, and smart auto-download."
+    content="Native Kotlin + Jetpack Compose Telegram media client built on TDLib. True-black OLED UI, server-side media counts, and one-click filtered ZIP exports."
   />
   <meta name="theme-color" content="#000000" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <a href="#main" class="skip-link">Skip to content</a>
+
   <header class="topbar">
     <div class="container topbar-inner">
       <a href="#" class="brand" aria-label="MOVRA Home">
@@ -27,33 +35,29 @@
         </span>
         <span class="brand-text">MOVRA</span>
       </a>
+
       <nav class="nav" aria-label="Primary">
-        <a href="#features">Features</a>
-        <a href="#security">Security</a>
-        <a href="#build">Build</a>
+        <a href="#features" class="nav-link">Features</a>
+        <a href="#security" class="nav-link">Security</a>
+        <a href="#build" class="nav-link">Build</a>
         <a
-          href="https://github.com/elliotalien/movra"
-          class="nav-github"
+          href="https://github.com/elliotalien/movra/releases/latest"
+          class="nav-release"
           target="_blank"
           rel="noopener noreferrer"
-        >GitHub</a>
+        >Release <span class="tabular">v1.0.0</span></a>
       </nav>
     </div>
   </header>
 
-  <main>
-    <section class="hero">
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-heading">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <div class="version-pill">
-            <span class="version-dot" aria-hidden="true"></span>
-            <span>v1.0.0 · Android 10+ · GPL-3.0</span>
-          </div>
-          <h1>Save Telegram media without the clutter.</h1>
-          <p class="lead">
+          <h1 id="hero-heading">Save Telegram media cleanly.</h1>
+          <p class="hero-lead">
             A native Kotlin &amp; Jetpack Compose client built on TDLib. Browse channels,
-            groups, and DMs in true-black OLED, check exact media counts, export filtered
-            ZIP archives in one tap, and keep downloads organized on your device.
+            groups, and DMs in true-black OLED, check exact counts, and export filtered ZIPs.
           </p>
           <div class="cta-row">
             <a
@@ -62,182 +66,245 @@
               target="_blank"
               rel="noopener noreferrer"
             >
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 4v12" />
-                <path d="m7 11 5 5 5-5" />
-                <path d="M5 20h14" />
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 4v11" />
+                <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+                <path d="M5 19h14" />
               </svg>
-              Download APK (v1.0.0)
+              Download <span class="tabular">v1.0.0</span> APK
             </a>
             <a
               href="https://github.com/elliotalien/movra"
-              class="btn btn-secondary"
+              class="link-secondary"
               target="_blank"
               rel="noopener noreferrer"
             >
-              View source
+              View source <span aria-hidden="true">&rarr;</span>
             </a>
           </div>
-          <p class="disclaimer">
-            Unofficial client; not affiliated with Telegram. Only save media you have the right to save.
+          <p class="hero-note">
+            Android 10+ &middot; GPL-3.0 &middot; Unofficial client, not affiliated with Telegram.
           </p>
         </div>
 
-        <div class="phone-frame" aria-label="MOVRA app preview">
-          <div class="phone-screen">
-            <div class="mock-topbar">
-              <div class="mock-title-group">
-                <span class="mock-title">Design Archive</span>
-                <span class="mock-subtitle tabular">1,248 media files</span>
-              </div>
-              <span class="mock-chip">Media only</span>
+        <div class="widget-shell" aria-label="Interactive MOVRA chat media header and ZIP exporter preview">
+          <div class="widget-header">
+            <div class="widget-header-text">
+              <div class="widget-title">Design Archive</div>
+              <div class="widget-subtitle tabular" id="widget-subtitle">1,248 media items &middot; 986.4 MB</div>
             </div>
-            <div class="mock-tabs">
-              <span class="mock-tab">All</span>
-              <span class="mock-tab active">Photos <small class="tabular">487</small></span>
-              <span class="mock-tab">Videos <small class="tabular">142</small></span>
-              <span class="mock-tab">Files <small class="tabular">89</small></span>
+            <span class="widget-path mono">Download/MOVRA</span>
+          </div>
+
+          <div class="widget-tabs" role="tablist" aria-label="Media type filters">
+            <span class="tab-indicator" id="tab-indicator" aria-hidden="true"></span>
+            <button type="button" class="widget-tab is-active" role="tab" aria-selected="true" tabindex="0" data-filter="all">
+              All
+            </button>
+            <button type="button" class="widget-tab" role="tab" aria-selected="false" tabindex="-1" data-filter="photos">
+              Photos
+            </button>
+            <button type="button" class="widget-tab" role="tab" aria-selected="false" tabindex="-1" data-filter="videos">
+              Videos
+            </button>
+            <button type="button" class="widget-tab" role="tab" aria-selected="false" tabindex="-1" data-filter="audio">
+              Audio
+            </button>
+            <button type="button" class="widget-tab" role="tab" aria-selected="false" tabindex="-1" data-filter="files">
+              Files
+            </button>
+          </div>
+
+          <div class="widget-exporter">
+            <div class="exporter-top">
+              <div class="exporter-info">
+                <div class="exporter-archive mono" id="exporter-archive">design-archive-all.zip</div>
+                <div class="exporter-meta tabular" id="exporter-meta">
+                  1,248 files &middot; 986.4 MB ready
+                </div>
+              </div>
+              <div class="exporter-actions">
+                <span class="exporter-pct tabular mono" id="exporter-pct" hidden>0%</span>
+                <button type="button" class="btn-export" id="btn-export">
+                  Download ZIP
+                </button>
+              </div>
             </div>
-            <div class="mock-zip-bar">
-              <div class="mock-zip-row">
-                <span class="mock-zip-title">ZIP · Design Archive (photos)</span>
-                <span class="mock-zip-pct tabular">42%</span>
-              </div>
-              <div class="mock-zip-meta tabular">204 / 487 · photo_94812.jpg · Started 17:35</div>
-              <div class="mock-progress-track">
-                <div class="mock-progress-fill" style="width: 42%;"></div>
-              </div>
+
+            <div
+              class="progress-track"
+              id="progress-track"
+              role="progressbar"
+              aria-label="ZIP export progress"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <div class="progress-fill" id="progress-fill"></div>
             </div>
-            <div class="mock-file-row">
-              <div class="mock-dl-btn" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#E7E9EA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 4v11" />
-                  <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
-                  <path d="M5 19h14" />
-                </svg>
-              </div>
-              <div class="mock-file-info">
-                <div class="mock-file-name">brand-kit-v4.pdf</div>
-                <div class="mock-file-size tabular">18.4 MB · application/pdf</div>
-              </div>
-            </div>
-            <div class="mock-file-row">
-              <div class="mock-dl-btn done" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#00BA7C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="m5 12.5 4.5 4.5 9.5-9.5" />
-                </svg>
-              </div>
-              <div class="mock-file-info">
-                <div class="mock-file-name">keynote-recap.mp4</div>
-                <div class="mock-file-size tabular">64.2 MB · Finished 17:28</div>
-              </div>
+
+            <div class="exporter-foot tabular" id="exporter-foot">
+              <span id="exporter-file">Select a filter and run a live export preview</span>
+              <span class="mono" id="exporter-time"></span>
             </div>
           </div>
+
+          <ul class="media-list" id="media-list" aria-label="Filtered media items preview">
+            <!-- Populated by app.js -->
+          </ul>
         </div>
       </div>
     </section>
 
-    <section id="features" class="section">
+    <section id="features" class="section" aria-labelledby="features-heading">
       <div class="container">
-        <div class="section-head">
-          <h2>Built for fast, focused media browsing</h2>
-          <p>Everything runs natively on Android with TDLib — no WebViews, no wrappers.</p>
+        <div class="section-head reveal">
+          <h2 id="features-heading">Capabilities</h2>
         </div>
 
-        <div class="feature-grid">
-          <article class="card">
+        <div class="ledger">
+          <div class="ledger-row reveal">
             <h3>Server-side media counts</h3>
-            <p>See exact totals for photos, videos, audio, voice notes, and files in every channel, group, and DM without fetching old chat history.</p>
-          </article>
-          <article class="card">
-            <h3>One-click ZIP export</h3>
-            <p>Download all items matching your active filter into a single <code>.zip</code> in <code>Download/MOVRA</code>, with live byte progress and instant Stop.</p>
-          </article>
-          <article class="card">
-            <h3>Runs while switching chats</h3>
-            <p>Active ZIP exports keep running as you move between chats, Settings, and Downloads — and never resume unexpectedly after force-stopping the app.</p>
-          </article>
-          <article class="card">
+            <p>
+              Exact TDLib totals for photos, videos, audio, voice notes, and files in every
+              channel, group, and direct message without loading old history first.
+            </p>
+          </div>
+
+          <div class="ledger-row reveal">
+            <h3>One-click filtered ZIP export</h3>
+            <p>
+              Package every item matching the active tab into a single <code>.zip</code> inside
+              <code>Download/MOVRA</code>, with live file counts, byte progress, percentage, and instant Stop.
+            </p>
+          </div>
+
+          <div class="ledger-row reveal">
+            <h3>Background continuation across chats</h3>
+            <p>
+              Active ZIP exports keep running as you switch between chats, Settings, and Downloads,
+              and stay stopped if you force-close the app.
+            </p>
+          </div>
+
+          <div class="ledger-row reveal">
             <h3>Smart auto-download</h3>
-            <p>Direct messages auto-download new incoming media by default. Manage opted-in channels, groups, and media types from one clean Settings screen.</p>
-          </article>
-          <article class="card">
-            <h3>Muted-first video player</h3>
-            <p>Streams directly from TDLib without forcing a full download first, starts muted by default, and includes a quick mute/unmute toggle.</p>
-          </article>
-          <article class="card">
-            <h3>Clean Downloads manager</h3>
-            <p>Live progress cards show percentage, byte counts, <code>Started HH:mm</code>, per-item Stop, and saved history with <code>Finished</code> timestamps.</p>
-          </article>
-          <article class="card">
+            <p>
+              Direct messages auto-download new incoming media by default. Opt channels and groups
+              in or out centrally from Settings &rarr; Auto-download by media type.
+            </p>
+          </div>
+
+          <div class="ledger-row reveal">
+            <h3>Muted-by-default streaming video</h3>
+            <p>
+              Stream videos directly from TDLib without waiting for a full download. Playback starts
+              muted by default with a single-tap mute/unmute toggle.
+            </p>
+          </div>
+
+          <div class="ledger-row reveal">
+            <h3>Downloads manager with timestamps</h3>
+            <p>
+              Track active transfers with percentage, bytes, <code>Started HH:mm</code>, and per-item
+              Stop. Completed history records <code>Finished</code> timestamps and opens archives directly.
+            </p>
+          </div>
+
+          <div class="ledger-row reveal">
             <h3>True-black OLED UI</h3>
-            <p>Designed around pure <code>#000000</code> backgrounds, crisp <code>#2F3336</code> hairlines, divider-free lists, and anchored scroll positions.</p>
-          </article>
-          <article class="card">
-            <h3>Smart country code picker</h3>
-            <p>Searchable sign-in picker with flags and automatic detection using SIM card, network carrier, and device locale fallback.</p>
-          </article>
-        </div>
-      </div>
-    </section>
+            <p>
+              Pure <code>#000000</code> surfaces, crisp <code>#2F3336</code> single-axis hairlines,
+              divider-free lists, optional Hide text messages mode, and anchored scroll positions.
+            </p>
+          </div>
 
-    <section id="security" class="section section-alt">
-      <div class="container">
-        <div class="section-head">
-          <h2>Security &amp; privacy by default</h2>
-          <p>Hardened locally and on the wire.</p>
-        </div>
-        <div class="security-grid">
-          <div class="security-item">
-            <span class="badge-blue">Keystore</span>
-            <div>
-              <h3>Encrypted local database</h3>
-              <p>TDLib’s 256-bit database key is generated with <code>SecureRandom</code> and encrypted with AndroidKeyStore AES-GCM.</p>
-            </div>
-          </div>
-          <div class="security-item">
-            <span class="badge-blue">HTTPS</span>
-            <div>
-              <h3>Verified in-app updates</h3>
-              <p>Checks GitHub Releases strictly over HTTPS, rejects insecure redirects, caps response size, and sanitizes APK filenames.</p>
-            </div>
-          </div>
-          <div class="security-item">
-            <span class="badge-blue">Storage</span>
-            <div>
-              <h3>Scoped &amp; sanitized</h3>
-              <p><code>allowBackup="false"</code>, <code>FileProvider</code> restricted to <code>cache/updates/</code>, and ZIP entry sanitization against path traversal.</p>
-            </div>
+          <div class="ledger-row reveal">
+            <h3>SIM &amp; network country picker</h3>
+            <p>
+              Searchable sign-in picker with flags and automatic country code detection from SIM
+              card, network carrier, and device locale fallback.
+            </p>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="build" class="section">
+    <section id="security" class="section" aria-labelledby="security-heading">
       <div class="container">
-        <div class="section-head">
-          <h2>Build from source</h2>
-          <p>Requires JDK 17, Android SDK 35, and your own Telegram <code>api_id</code> / <code>api_hash</code> from <a href="https://my.telegram.org" target="_blank" rel="noopener noreferrer">my.telegram.org</a>.</p>
+        <div class="section-head reveal">
+          <h2 id="security-heading">Security</h2>
         </div>
-        <pre class="code-block"><code>git clone https://github.com/elliotalien/movra.git
+
+        <div class="security-strip reveal">
+          <div class="security-col">
+            <h3>Keystore AES-GCM database encryption</h3>
+            <p>
+              TDLib&rsquo;s 256-bit local database key is generated via <code>SecureRandom</code> and
+              encrypted at rest with AndroidKeyStore AES-GCM.
+            </p>
+          </div>
+
+          <div class="security-col">
+            <h3>HTTPS-only verified updater</h3>
+            <p>
+              Checks GitHub Releases strictly over HTTPS, rejects insecure redirects, caps response
+              size, and sanitizes downloaded APK filenames.
+            </p>
+          </div>
+
+          <div class="security-col">
+            <h3>Scoped FileProvider &amp; Zip Slip sanitization</h3>
+            <p>
+              <code>allowBackup=&quot;false&quot;</code>, <code>FileProvider</code> scoped strictly to
+              <code>cache/updates/</code>, and ZIP entry sanitization against path traversal.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="build" class="section section-last" aria-labelledby="build-heading">
+      <div class="container">
+        <div class="section-head reveal">
+          <h2 id="build-heading">Build from source</h2>
+          <p>
+            Requires JDK 17, Android SDK 35, and your own Telegram <code>api_id</code> /
+            <code>api_hash</code> from
+            <a href="https://my.telegram.org" target="_blank" rel="noopener noreferrer">my.telegram.org</a>.
+          </p>
+        </div>
+
+        <div class="code-shell reveal">
+          <div class="code-header">
+            <span class="code-label mono">shell</span>
+            <button type="button" class="btn-copy mono" id="btn-copy" aria-label="Copy build commands">
+              Copy
+            </button>
+          </div>
+          <pre class="code-block mono"><code id="build-commands">git clone https://github.com/elliotalien/movra.git
 cd movra
 cp local.properties.example local.properties
-# add sdk.dir, api.id, and api.hash
+# edit local.properties: sdk.dir, api.id, api.hash
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk</code></pre>
+        </div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
     <div class="container footer-inner">
-      <span>MOVRA · GPL-3.0 · Built on TDLib (BSL-1.0)</span>
-      <div class="footer-links">
+      <span class="footer-meta">MOVRA &middot; <span class="tabular">v1.0.0</span> &middot; Unofficial Telegram client</span>
+      <nav class="footer-links" aria-label="Footer">
         <a href="https://github.com/elliotalien/movra" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/elliotalien/movra/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a>
-        <a href="https://github.com/elliotalien/movra/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License</a>
-      </div>
+        <a href="https://github.com/elliotalien/movra/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License (GPL-3.0)</a>
+        <a href="https://github.com/tdlib/td/blob/master/LICENSE_1_0.txt" target="_blank" rel="noopener noreferrer">TDLib (BSL-1.0)</a>
+      </nav>
     </div>
   </footer>
+
+  <script src="app.js" defer></script>
 </body>
 </html>
