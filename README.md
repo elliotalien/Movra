@@ -5,7 +5,7 @@ channels, groups, and direct messages in a true-black OLED interface, inspect
 media counts at a glance, preview/stream videos, and save individual files or
 full filtered ZIP archives directly to Gallery and Downloads.
 
-Current release: **`v1.0.1`**
+Current release: **`v1.0.0`**
 
 ## Features
 
