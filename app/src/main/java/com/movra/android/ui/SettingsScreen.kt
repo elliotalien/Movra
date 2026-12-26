@@ -3,7 +3,6 @@ package com.movra.android.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,16 +26,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -67,12 +63,16 @@ import com.movra.android.data.formatPlaybackSpeed
 import com.movra.android.domain.AppUpdateState
 import com.movra.android.domain.CachePolicy
 import com.movra.android.domain.CacheStats
-import com.movra.android.domain.ChatListItem
 import com.movra.android.domain.MediaMapper
+import com.movra.android.ui.components.LiquidGlassBackdrop
+import com.movra.android.ui.components.LiquidGlassOrb
+import com.movra.android.ui.components.LiquidGlassSurface
 import com.movra.android.ui.components.MovraIcon
 
-private val SettingsCardShape = RoundedCornerShape(16.dp)
-private val SettingsDialogShape = RoundedCornerShape(18.dp)
+private val SettingsCardShape = RoundedCornerShape(24.dp)
+private val SettingsDialogShape = RoundedCornerShape(28.dp)
+private val SettingsDialogTint = Color(0xFF1A0E12).copy(alpha = 0.88f)
+private val GlassInsetDividerColor = Color.White.copy(alpha = 0.08f)
 
 @Composable
 fun SettingsScreen(
@@ -89,17 +89,12 @@ fun SettingsScreen(
     onToggleHideTextMessages: () -> Unit = {},
     playbackSpeed: Float = 1.0f,
     onSelectPlaybackSpeed: (Float) -> Unit = {},
-    autoDownloadChatIds: Set<Long> = emptySet(),
-    availableChats: List<ChatListItem> = emptyList(),
-    onToggleAutoDownloadChat: (Long) -> Unit = {},
-    onClearAutoDownloadChats: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onBack() }
     var showClearConfirm by remember { mutableStateOf(false) }
     var showLimitPicker by remember { mutableStateOf(false) }
     var showSpeedPicker by remember { mutableStateOf(false) }
-    var showAutoDownloadPicker by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val isScrolled by remember {
         derivedStateOf {
@@ -235,80 +230,20 @@ fun SettingsScreen(
         }
     }
 
-    if (showAutoDownloadPicker) {
-        SettingsDialog(
-            onDismissRequest = { showAutoDownloadPicker = false },
-            title = "Auto-download chats",
-            confirmLabel = if (autoDownloadChatIds.isNotEmpty()) "Clear all" else null,
-            onConfirm = if (autoDownloadChatIds.isNotEmpty()) {
-                {
-                    onClearAutoDownloadChats()
-                    showAutoDownloadPicker = false
-                }
-            } else null,
-            dismissLabel = "Done",
-            onDismiss = { showAutoDownloadPicker = false },
-        ) {
-            if (availableChats.isEmpty()) {
-                Text(
-                    text = "No chats loaded yet. Open the chat list first to choose chats for auto-download.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                Column {
-                    Text(
-                        text = "New incoming media from selected chats downloads automatically.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 320.dp),
-                    ) {
-                        items(availableChats, key = { it.chatId }) { chat ->
-                            val selected = chat.chatId in autoDownloadChatIds
-                            PickerOptionRow(
-                                label = chat.title.ifBlank { "Chat" },
-                                selected = selected,
-                                onClick = { onToggleAutoDownloadChat(chat.chatId) },
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        Column(
+    LiquidGlassBackdrop(modifier = modifier.fillMaxSize()) {
+        Box(
             modifier = Modifier
                 .fillMaxHeight()
                 .widthIn(max = 720.dp)
-                .align(Alignment.TopCenter)
-                .statusBarsPadding(),
+                .align(Alignment.TopCenter),
         ) {
-            SettingsTopBar(onBack = onBack)
-            HorizontalDivider(
-                thickness = Dp.Hairline,
-                color = MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.alpha(dividerAlpha),
-            )
-
             LazyColumn(
                 state = listState,
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                    .fillMaxSize()
+                    .statusBarsPadding()
                     .navigationBarsPadding(),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp),
+                contentPadding = PaddingValues(top = 68.dp, bottom = 32.dp),
             ) {
                 item(key = "section-about") {
                     SectionLabel("About")
@@ -397,22 +332,6 @@ fun SettingsScreen(
                             checked = hideTextMessages,
                             onToggle = onToggleHideTextMessages,
                         )
-                        CardDivider()
-                        SettingsActionRow(
-                            icon = MovraIcon.Download,
-                            title = "Auto-download",
-                            subtitle = if (autoDownloadChatIds.isEmpty()) {
-                                "Automatically save new media from selected chats."
-                            } else {
-                                "Saving new media from ${autoDownloadChatIds.size} ${if (autoDownloadChatIds.size == 1) "chat" else "chats"}."
-                            },
-                            trailing = if (autoDownloadChatIds.isEmpty()) {
-                                "Off"
-                            } else {
-                                "${autoDownloadChatIds.size} ${if (autoDownloadChatIds.size == 1) "chat" else "chats"}"
-                            },
-                            onClick = { showAutoDownloadPicker = true },
-                        )
                     }
                 }
 
@@ -478,29 +397,42 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.88f * dividerAlpha),
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.56f * dividerAlpha),
+                                Color.Transparent,
+                            ),
+                        ),
+                    )
+                    .statusBarsPadding(),
+            ) {
+                SettingsTopBar(onBack = onBack)
+                HorizontalDivider(
+                    thickness = Dp.Hairline,
+                    color = GlassInsetDividerColor,
+                    modifier = Modifier.alpha(dividerAlpha),
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun SettingsCard(
-    muted: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(
+    LiquidGlassSurface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
         shape = SettingsCardShape,
-        color = if (muted) {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 0.dp,
-        tonalElevation = 0.dp,
     ) {
         Column(content = content)
     }
@@ -511,7 +443,7 @@ private fun CardDivider(insetStart: Dp = 70.dp) {
     HorizontalDivider(
         modifier = Modifier.padding(start = insetStart, end = 16.dp),
         thickness = Dp.Hairline,
-        color = MaterialTheme.colorScheme.outlineVariant,
+        color = GlassInsetDividerColor,
     )
 }
 
@@ -527,14 +459,10 @@ private fun SettingsDialog(
     content: @Composable () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismissRequest) {
-        Surface(
+        LiquidGlassSurface(
             modifier = Modifier.fillMaxWidth(),
             shape = SettingsDialogShape,
-            color = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant),
-            shadowElevation = 0.dp,
-            tonalElevation = 0.dp,
+            tintColor = SettingsDialogTint,
         ) {
             Column(
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp),
@@ -553,7 +481,7 @@ private fun SettingsDialog(
                 ) {
                     TextButton(
                         onClick = onDismiss,
-                        shape = MaterialTheme.shapes.small,
+                        shape = CircleShape,
                         colors = ButtonDefaults.textButtonColors(
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
@@ -565,7 +493,7 @@ private fun SettingsDialog(
                         Spacer(modifier = Modifier.width(4.dp))
                         TextButton(
                             onClick = onConfirm,
-                            shape = MaterialTheme.shapes.small,
+                            shape = CircleShape,
                             colors = ButtonDefaults.textButtonColors(
                                 contentColor = confirmColor,
                             ),
@@ -637,14 +565,14 @@ private fun StorageOverview(stats: CacheStats) {
         }
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Segmented horizontal bar across Images (Signal Green), Videos (Ink), Documents (Muted Ink).
+        // Segmented horizontal bar across Images (Blood Crimson), Videos (Bone Ivory), Documents (Secondary).
         val categorySum = (stats.imageBytes + stats.videoBytes + stats.documentBytes).coerceAtLeast(0L)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(RoundedCornerShape(3.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(Color.White.copy(alpha = 0.08f)),
         ) {
             if (categorySum > 0L && totalFraction > 0f) {
                 val imageWeight = (stats.imageBytes.toFloat() / categorySum.toFloat()) * totalFraction
@@ -868,10 +796,10 @@ private fun IconWell(icon: MovraIcon) {
         modifier = Modifier
             .size(40.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(Color.White.copy(alpha = 0.06f))
             .border(
                 width = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant,
+                color = Color.White.copy(alpha = 0.12f),
                 shape = RoundedCornerShape(12.dp),
             ),
         contentAlignment = Alignment.Center,
@@ -891,20 +819,21 @@ private fun SettingsTopBar(onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .padding(start = 4.dp, end = 20.dp, top = 2.dp, bottom = 2.dp),
+            .padding(start = 16.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(
+        LiquidGlassOrb(
             onClick = onBack,
-            modifier = Modifier.size(48.dp),
+            contentDescription = "Back",
+            size = 48.dp,
         ) {
             MovraIcon(
                 icon = MovraIcon.Back,
-                contentDescription = "Back",
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.onBackground,
             )
         }
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = "Settings",
             style = MaterialTheme.typography.titleLarge,

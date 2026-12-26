@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -20,11 +19,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,19 +34,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.movra.android.domain.AppUpdateState
 import com.movra.android.domain.MediaMapper
+import com.movra.android.ui.components.LiquidGlassSurface
 import com.movra.android.ui.components.MovraIcon
 import com.movra.android.ui.components.MovraSpinner
 
 private enum class InstallOutcome { STARTED, NEEDS_PERMISSION, FAILED }
 
-private val UpdateCardShape = RoundedCornerShape(16.dp)
+private val UpdateCardShape = RoundedCornerShape(24.dp)
 
 private fun installApk(context: Context, apkPath: String): InstallOutcome {
     val file = java.io.File(apkPath)
@@ -110,10 +110,10 @@ internal fun AppUpdateSection(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .background(Color.White.copy(alpha = 0.06f))
                         .border(
                             width = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant,
+                            color = Color.White.copy(alpha = 0.12f),
                             shape = RoundedCornerShape(12.dp),
                         ),
                     contentAlignment = Alignment.Center,
@@ -152,16 +152,11 @@ internal fun AppUpdateSection(
                 rowContent()
             }
         } else {
-            Surface(
+            LiquidGlassSurface(
                 modifier = modifier
                     .padding(horizontal = 16.dp, vertical = 6.dp)
                     .fillMaxWidth(),
                 shape = UpdateCardShape,
-                color = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant),
-                shadowElevation = 0.dp,
-                tonalElevation = 0.dp,
             ) {
                 rowContent()
             }
@@ -198,7 +193,7 @@ internal fun AppUpdateBanner(
                 .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val isGreenAccent = state is AppUpdateState.Downloading ||
+            val isCrimsonAccent = state is AppUpdateState.Downloading ||
                 state is AppUpdateState.Ready ||
                 state is AppUpdateState.UpToDate
             Box(
@@ -206,18 +201,18 @@ internal fun AppUpdateBanner(
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(
-                        if (isGreenAccent) {
+                        if (isCrimsonAccent) {
                             MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f)
                         } else {
-                            MaterialTheme.colorScheme.surfaceVariant
+                            Color.White.copy(alpha = 0.06f)
                         },
                     )
                     .border(
                         width = 0.5.dp,
-                        color = if (isGreenAccent) {
-                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f)
+                        color = if (isCrimsonAccent) {
+                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.28f)
                         } else {
-                            MaterialTheme.colorScheme.outlineVariant
+                            Color.White.copy(alpha = 0.12f)
                         },
                         shape = RoundedCornerShape(12.dp),
                     ),
@@ -231,7 +226,7 @@ internal fun AppUpdateBanner(
                     },
                     contentDescription = null,
                     size = 20.dp,
-                    tint = if (isGreenAccent) {
+                    tint = if (isCrimsonAccent) {
                         MaterialTheme.colorScheme.tertiary
                     } else {
                         MaterialTheme.colorScheme.onSurface
@@ -307,7 +302,7 @@ internal fun AppUpdateBanner(
                                     .height(4.dp)
                                     .clip(RoundedCornerShape(2.dp)),
                                 color = MaterialTheme.colorScheme.tertiary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                trackColor = Color.White.copy(alpha = 0.10f),
                                 strokeCap = StrokeCap.Round,
                             )
                         } else {
@@ -317,7 +312,7 @@ internal fun AppUpdateBanner(
                                     .height(4.dp)
                                     .clip(RoundedCornerShape(2.dp)),
                                 color = MaterialTheme.colorScheme.tertiary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                trackColor = Color.White.copy(alpha = 0.10f),
                                 strokeCap = StrokeCap.Round,
                             )
                         }
@@ -394,16 +389,11 @@ internal fun AppUpdateBanner(
             content()
         }
     } else {
-        Surface(
+        LiquidGlassSurface(
             modifier = modifier
                 .padding(horizontal = 16.dp, vertical = 6.dp)
                 .fillMaxWidth(),
             shape = UpdateCardShape,
-            color = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant),
-            shadowElevation = 0.dp,
-            tonalElevation = 0.dp,
         ) {
             content()
         }
@@ -414,8 +404,8 @@ internal fun AppUpdateBanner(
 private fun BannerAction(label: String, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
-        shape = MaterialTheme.shapes.small,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+        shape = CircleShape,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
         colors = ButtonDefaults.textButtonColors(
             contentColor = MaterialTheme.colorScheme.primary,
         ),

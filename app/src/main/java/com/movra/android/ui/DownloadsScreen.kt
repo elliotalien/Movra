@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,14 +25,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,13 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +56,9 @@ import androidx.compose.ui.window.Dialog
 import com.movra.android.data.DownloadHistoryStore
 import com.movra.android.domain.DownloadRecord
 import com.movra.android.domain.MediaMapper
+import com.movra.android.ui.components.LiquidGlassBackdrop
+import com.movra.android.ui.components.LiquidGlassOrb
+import com.movra.android.ui.components.LiquidGlassSurface
 import com.movra.android.ui.components.MovraEmptyState
 import com.movra.android.ui.components.MovraIcon
 import kotlinx.coroutines.launch
@@ -71,7 +66,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val DownloadsDialogShape = RoundedCornerShape(18.dp)
+private val DownloadsCardShape = RoundedCornerShape(24.dp)
+private val DownloadsDialogShape = RoundedCornerShape(28.dp)
+private val DownloadsDialogTint = Color(0xFF1A0E12).copy(alpha = 0.88f)
+private val DownloadsGlassDividerColor = Color.White.copy(alpha = 0.08f)
 
 @Composable
 fun DownloadsScreen(
@@ -126,14 +124,10 @@ internal fun DownloadsContent(
 
     if (showClearConfirm) {
         Dialog(onDismissRequest = { showClearConfirm = false }) {
-            Surface(
+            LiquidGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = DownloadsDialogShape,
-                color = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant),
-                shadowElevation = 0.dp,
-                tonalElevation = 0.dp,
+                tintColor = DownloadsDialogTint,
             ) {
                 Column(
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp),
@@ -156,7 +150,7 @@ internal fun DownloadsContent(
                     ) {
                         TextButton(
                             onClick = { showClearConfirm = false },
-                            shape = MaterialTheme.shapes.small,
+                            shape = CircleShape,
                             colors = ButtonDefaults.textButtonColors(
                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
@@ -170,7 +164,7 @@ internal fun DownloadsContent(
                                 showClearConfirm = false
                                 onClearHistory()
                             },
-                            shape = MaterialTheme.shapes.small,
+                            shape = CircleShape,
                             colors = ButtonDefaults.textButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error,
                             ),
@@ -184,33 +178,17 @@ internal fun DownloadsContent(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        Column(
+    LiquidGlassBackdrop(modifier = modifier.fillMaxSize()) {
+        Box(
             modifier = Modifier
                 .fillMaxHeight()
                 .widthIn(max = 720.dp)
-                .align(Alignment.TopCenter)
-                .statusBarsPadding(),
+                .align(Alignment.TopCenter),
         ) {
-            DownloadsTopBar(
-                count = records.size,
-                onBack = onBack,
-                onOpenSettings = onOpenSettings,
-                onClearHistory = { showClearConfirm = true },
-            )
-            HorizontalDivider(
-                thickness = Dp.Hairline,
-                color = MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.alpha(dividerAlpha),
-            )
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                    .fillMaxSize()
+                    .statusBarsPadding()
                     .navigationBarsPadding(),
             ) {
                 if (records.isEmpty()) {
@@ -218,33 +196,64 @@ internal fun DownloadsContent(
                         icon = MovraIcon.Download,
                         title = "Nothing saved yet",
                         body = "Download a photo, video, or file from any chat. Saved items appear here.",
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(top = 64.dp),
                     )
                 } else {
-                    val borderColor = MaterialTheme.colorScheme.outlineVariant
-                    val cardColor = MaterialTheme.colorScheme.surface
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
+                        contentPadding = PaddingValues(top = 76.dp, bottom = 28.dp),
                     ) {
-                        itemsIndexed(
-                            items = records,
-                            key = { _, record -> record.savedUri + record.finishedAtEpochMs },
-                        ) { index, record ->
-                            val isFirst = index == 0
-                            val isLast = index == records.lastIndex
-                            DownloadRow(
-                                record = record,
-                                isFirst = isFirst,
-                                isLast = isLast,
-                                cardColor = cardColor,
-                                borderColor = borderColor,
-                                onClick = { onOpenRecord(record) },
-                            )
+                        item(key = "downloads-card") {
+                            LiquidGlassSurface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp),
+                                shape = DownloadsCardShape,
+                            ) {
+                                Column {
+                                    records.forEachIndexed { index, record ->
+                                        DownloadRow(
+                                            record = record,
+                                            isLast = index == records.lastIndex,
+                                            onClick = { onOpenRecord(record) },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
+            }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.88f * dividerAlpha),
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.56f * dividerAlpha),
+                                Color.Transparent,
+                            ),
+                        ),
+                    )
+                    .statusBarsPadding(),
+            ) {
+                DownloadsTopBar(
+                    count = records.size,
+                    onBack = onBack,
+                    onOpenSettings = onOpenSettings,
+                    onClearHistory = { showClearConfirm = true },
+                )
+                HorizontalDivider(
+                    thickness = Dp.Hairline,
+                    color = DownloadsGlassDividerColor,
+                    modifier = Modifier.alpha(dividerAlpha),
+                )
             }
         }
     }
@@ -261,20 +270,21 @@ private fun DownloadsTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .padding(start = 4.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(
+        LiquidGlassOrb(
             onClick = onBack,
-            modifier = Modifier.size(48.dp),
+            contentDescription = "Back",
+            size = 48.dp,
         ) {
             MovraIcon(
                 icon = MovraIcon.Back,
-                contentDescription = "Back",
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.onBackground,
             )
         }
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "Downloads",
@@ -293,153 +303,104 @@ private fun DownloadsTopBar(
             }
         }
         if (count > 0) {
-            IconButton(
+            LiquidGlassOrb(
                 onClick = onClearHistory,
-                modifier = Modifier.size(48.dp),
+                contentDescription = "Clear download history",
+                size = 48.dp,
             ) {
                 MovraIcon(
                     icon = MovraIcon.Delete,
-                    contentDescription = "Clear download history",
+                    contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    size = 22.dp,
+                    size = 20.dp,
                 )
             }
+            Spacer(modifier = Modifier.width(8.dp))
         }
-        IconButton(
+        LiquidGlassOrb(
             onClick = onOpenSettings,
-            modifier = Modifier.size(48.dp),
+            contentDescription = "Settings",
+            size = 48.dp,
         ) {
             MovraIcon(
                 icon = MovraIcon.Settings,
-                contentDescription = "Settings",
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                size = 22.dp,
+                size = 20.dp,
             )
         }
     }
 }
 
-private fun groupedRowShape(isFirst: Boolean, isLast: Boolean): Shape = when {
-    isFirst && isLast -> RoundedCornerShape(16.dp)
-    isFirst -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-    isLast -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
-    else -> RoundedCornerShape(0.dp)
-}
-
 @Composable
 private fun DownloadRow(
     record: DownloadRecord,
-    isFirst: Boolean,
     isLast: Boolean,
-    cardColor: Color,
-    borderColor: Color,
     onClick: () -> Unit,
 ) {
-    val shape = groupedRowShape(isFirst, isLast)
     val style = fileIconStyle(record.name)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(shape)
-            .background(cardColor)
-            .drawWithContent {
-                drawContent()
-                val strokeWidth = Dp.Hairline.toPx().coerceAtLeast(1f)
-                val half = strokeWidth / 2f
-                val radius = 16.dp.toPx()
-                when {
-                    isFirst && isLast -> drawRoundRect(
-                        color = borderColor,
-                        topLeft = Offset(half, half),
-                        size = Size(size.width - strokeWidth, size.height - strokeWidth),
-                        cornerRadius = CornerRadius(radius, radius),
-                        style = Stroke(width = strokeWidth),
-                    )
-                    isFirst -> drawRoundRect(
-                        color = borderColor,
-                        topLeft = Offset(half, half),
-                        size = Size(size.width - strokeWidth, size.height + radius),
-                        cornerRadius = CornerRadius(radius, radius),
-                        style = Stroke(width = strokeWidth),
-                    )
-                    isLast -> drawRoundRect(
-                        color = borderColor,
-                        topLeft = Offset(half, -radius),
-                        size = Size(size.width - strokeWidth, size.height + radius - half),
-                        cornerRadius = CornerRadius(radius, radius),
-                        style = Stroke(width = strokeWidth),
-                    )
-                    else -> {
-                        drawLine(borderColor, Offset(half, 0f), Offset(half, size.height), strokeWidth)
-                        drawLine(borderColor, Offset(size.width - half, 0f), Offset(size.width - half, size.height), strokeWidth)
-                    }
-                }
-            },
-    ) {
-        Column {
-            Row(
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 68.dp)
+                .clickable(role = Role.Button, onClickLabel = "Open file", onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 68.dp)
-                    .clickable(role = Role.Button, onClickLabel = "Open file", onClick = onClick)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(style.containerColor)
+                    .border(
+                        width = 0.5.dp,
+                        color = style.borderColor,
+                        shape = RoundedCornerShape(14.dp),
+                    ),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(style.containerColor)
-                        .border(
-                            width = 0.5.dp,
-                            color = borderColor,
-                            shape = RoundedCornerShape(14.dp),
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    MovraIcon(
-                        icon = style.icon,
-                        contentDescription = null,
-                        size = 20.dp,
-                        tint = style.iconTint,
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = record.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "${MediaMapper.formatBytes(record.sizeBytes)} · ${formatDate(record.finishedAtEpochMs)}",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontFeatureSettings = "tnum",
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
                 MovraIcon(
-                    icon = MovraIcon.ChevronRight,
+                    icon = style.icon,
                     contentDescription = null,
                     size = 20.dp,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = style.iconTint,
                 )
             }
-            if (!isLast) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 72.dp, end = 16.dp),
-                    thickness = Dp.Hairline,
-                    color = borderColor,
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = record.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${MediaMapper.formatBytes(record.sizeBytes)} · ${formatDate(record.finishedAtEpochMs)}",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Spacer(modifier = Modifier.width(8.dp))
+            MovraIcon(
+                icon = MovraIcon.ChevronRight,
+                contentDescription = null,
+                size = 20.dp,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (!isLast) {
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 72.dp, end = 16.dp),
+                thickness = Dp.Hairline,
+                color = DownloadsGlassDividerColor,
+            )
         }
     }
 }
@@ -447,6 +408,7 @@ private fun DownloadRow(
 private data class FileIconStyle(
     val icon: MovraIcon,
     val containerColor: Color,
+    val borderColor: Color,
     val iconTint: Color,
 )
 
@@ -457,21 +419,25 @@ private fun fileIconStyle(name: String): FileIconStyle {
         "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic" -> FileIconStyle(
             icon = MovraIcon.Image,
             containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
+            borderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.28f),
             iconTint = MaterialTheme.colorScheme.tertiary,
         )
         "mp4", "mov", "webm", "mkv", "avi", "3gp" -> FileIconStyle(
             icon = MovraIcon.Video,
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = Color.White.copy(alpha = 0.08f),
+            borderColor = Color.White.copy(alpha = 0.16f),
             iconTint = MaterialTheme.colorScheme.primary,
         )
         "ogg", "mp3", "m4a", "wav", "flac", "aac", "opus" -> FileIconStyle(
             icon = MovraIcon.Music,
-            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+            borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f),
             iconTint = MaterialTheme.colorScheme.secondary,
         )
         else -> FileIconStyle(
             icon = MovraIcon.File,
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = Color.White.copy(alpha = 0.06f),
+            borderColor = Color.White.copy(alpha = 0.12f),
             iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
