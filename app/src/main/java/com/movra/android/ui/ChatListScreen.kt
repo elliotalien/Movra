@@ -36,7 +36,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -261,10 +260,6 @@ internal fun ChatListContent(
                 .navigationBarsPadding()
         ) {
             ChatListTopBar(onOpenSettings = onOpenSettings)
-            HorizontalDivider(
-                thickness = XHairline,
-                color = XDivider,
-            )
             if (showArchived) {
                 ArchivedHeader(onBack = { showArchived = false })
             } else {

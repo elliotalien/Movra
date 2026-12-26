@@ -99,32 +99,42 @@ fun ChatScreen(
     val error by viewModel.error.collectAsState()
     val listState = rememberLazyListState()
 
-    var didInitialScroll by remember(viewModel.chatId) { mutableStateOf(false) }
-    var prevSize by remember(viewModel.chatId) { mutableStateOf(0) }
-    var prevFirstId by remember(viewModel.chatId) { mutableStateOf<Long?>(null) }
+    var didInitialScroll by remember(viewModel.chatId, selectedFilter) { mutableStateOf(false) }
+    var prevFirstId by remember(viewModel.chatId, selectedFilter) { mutableStateOf<Long?>(null) }
+    var prevLastId by remember(viewModel.chatId, selectedFilter) { mutableStateOf<Long?>(null) }
     LaunchedEffect(visibleMessages) {
         if (visibleMessages.isEmpty()) return@LaunchedEffect
         val firstId = visibleMessages.first().id
+        val lastId = visibleMessages.last().id
+        val anchorKey = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? Long
+        val anchorOffset = listState.firstVisibleItemScrollOffset
+        val lastFirstId = prevFirstId
+        val lastLastId = prevLastId
         when {
             !didInitialScroll -> {
                 listState.scrollToItem(visibleMessages.lastIndex)
                 didInitialScroll = true
             }
-            prevFirstId != null && firstId != prevFirstId && visibleMessages.size > prevSize -> {
-                // Older messages were prepended: keep the same anchor item in view.
-                val added = visibleMessages.size - prevSize
-                listState.scrollToItem(
-                    listState.firstVisibleItemIndex + added,
-                    listState.firstVisibleItemScrollOffset
-                )
+            lastFirstId != null && firstId < lastFirstId -> {
+                // Older messages were prepended: lock onto the exact anchor message
+                // by ID so scrolling up never jumps back (even when albums regroup).
+                val anchorIndex = if (anchorKey != null) {
+                    visibleMessages.indexOfFirst { it.id == anchorKey }
+                } else {
+                    -1
+                }
+                if (anchorIndex >= 0) {
+                    listState.scrollToItem(anchorIndex, anchorOffset)
+                }
             }
-            !listState.canScrollForward -> {
-                // Already at the bottom: follow new arrivals.
+            lastLastId != null && lastId > lastLastId &&
+                !listState.canScrollForward && !listState.isScrollInProgress -> {
+                // Follow only genuinely new messages when already resting at bottom.
                 listState.scrollToItem(visibleMessages.lastIndex)
             }
         }
-        prevSize = visibleMessages.size
         prevFirstId = firstId
+        prevLastId = lastId
     }
 
     // Prefetch older history while a few messages are still above the fold.

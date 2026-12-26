@@ -27,7 +27,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -50,8 +49,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.movra.android.BuildConfig
 import com.movra.android.R
-import com.movra.android.data.PLAYBACK_SPEED_OPTIONS
-import com.movra.android.data.formatPlaybackSpeed
 import com.movra.android.domain.AppUpdateState
 import com.movra.android.domain.CachePolicy
 import com.movra.android.domain.CacheStats
@@ -82,14 +79,11 @@ fun SettingsScreen(
     onClearCache: () -> Unit = {},
     hideTextMessages: Boolean = false,
     onToggleHideTextMessages: () -> Unit = {},
-    playbackSpeed: Float = 1.0f,
-    onSelectPlaybackSpeed: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onBack() }
     var showClearConfirm by remember { mutableStateOf(false) }
     var showLimitPicker by remember { mutableStateOf(false) }
-    var showSpeedPicker by remember { mutableStateOf(false) }
 
     if (showClearConfirm) {
         SettingsDialog(
@@ -147,33 +141,6 @@ fun SettingsScreen(
         }
     }
 
-    if (showSpeedPicker) {
-        SettingsDialog(
-            onDismissRequest = { showSpeedPicker = false },
-            title = "Default playback speed",
-            dismissLabel = "Cancel",
-            onDismiss = { showSpeedPicker = false },
-        ) {
-            Column {
-                PLAYBACK_SPEED_OPTIONS.forEach { option ->
-                    val selected = option == playbackSpeed
-                    PickerOptionRow(
-                        label = formatPlaybackSpeed(option),
-                        selected = selected,
-                        tabular = true,
-                        onClick = {
-                            showSpeedPicker = false
-                            onSelectPlaybackSpeed(option)
-                        },
-                    )
-                    if (option != PLAYBACK_SPEED_OPTIONS.last()) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                    }
-                }
-            }
-        }
-    }
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -187,10 +154,6 @@ fun SettingsScreen(
                 .statusBarsPadding(),
         ) {
             SettingsTopBar(onBack = onBack)
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = XDivider,
-            )
 
             LazyColumn(
                 modifier = Modifier
@@ -201,7 +164,6 @@ fun SettingsScreen(
             ) {
                 item(key = "section-about") {
                     MovraAboutRow(versionName = BuildConfig.VERSION_NAME)
-                    SectionBreak()
                 }
 
                 item(key = "section-storage") {
@@ -251,20 +213,6 @@ fun SettingsScreen(
                         onClick = { showClearConfirm = true },
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    SectionBreak()
-                }
-
-                item(key = "section-playback") {
-                    SectionLabel("Playback")
-                    SettingsActionRow(
-                        icon = MovraIcon.Video,
-                        title = "Playback speed",
-                        subtitle = "Default speed when playing videos.",
-                        trailing = formatPlaybackSpeed(playbackSpeed),
-                        onClick = { showSpeedPicker = true },
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    SectionBreak()
                 }
 
                 item(key = "section-chats") {
@@ -281,7 +229,6 @@ fun SettingsScreen(
                         onToggle = onToggleHideTextMessages,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    SectionBreak()
                 }
 
                 item(key = "section-account") {
@@ -316,7 +263,6 @@ fun SettingsScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    SectionBreak()
                 }
 
                 item(key = "section-update") {
@@ -334,15 +280,6 @@ fun SettingsScreen(
             }
         }
     }
-}
-
-@Composable
-private fun SectionBreak() {
-    HorizontalDivider(
-        modifier = Modifier.fillMaxWidth(),
-        thickness = 0.5.dp,
-        color = XDivider,
-    )
 }
 
 @Composable

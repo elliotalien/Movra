@@ -4,6 +4,7 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,34 +37,43 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.movra.android.R
 
-/** MOVRA wordmark: tracked caps, the only place the type gets loud. */
+/** MOVRA wordmark: logo mark paired with clean tracked caps. */
 @Composable
 fun MovraWordmark(modifier: Modifier = Modifier) {
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(Color.Black),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(40.dp),
+            )
+        }
         Text(
             text = "MOVRA",
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 5.2.sp,
+            letterSpacing = 4.6.sp,
             color = MaterialTheme.colorScheme.onBackground,
-        )
-        Box(
-            modifier = Modifier
-                .size(4.dp)
-                .background(
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f),
-                    shape = CircleShape,
-                ),
         )
     }
 }

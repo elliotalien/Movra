@@ -90,7 +90,6 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import com.movra.android.data.formatPlaybackSpeed
 import com.movra.android.domain.MediaRequest
 import com.movra.android.domain.MediaRuntime
 import com.movra.android.domain.SaveKind
@@ -109,8 +108,6 @@ import java.util.Locale
 @Composable
 internal fun VideoPlayerScreen(
     request: MediaRequest,
-    playbackSpeed: Float = 1.0f,
-    onPlaybackSpeedChange: (Float) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -169,13 +166,8 @@ internal fun VideoPlayerScreen(
                 }
             }
             prepare()
-            setPlaybackSpeed(playbackSpeed)
             playWhenReady = true
         }
-    }
-
-    LaunchedEffect(player, playbackSpeed) {
-        player.setPlaybackSpeed(playbackSpeed)
     }
 
     DisposableEffect(player, request) {
@@ -528,63 +520,6 @@ internal fun VideoPlayerScreen(
                                     size = 22.dp,
                                     tint = Color.White,
                                 )
-                            }
-                            Spacer(modifier = Modifier.width(4.dp))
-                            val speedInteraction = remember { MutableInteractionSource() }
-                            val speedPressed by speedInteraction.collectIsPressedAsState()
-                            val speedScale by animateFloatAsState(
-                                targetValue = if (speedPressed) 0.95f else 1f,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMedium,
-                                ),
-                                label = "speedPillScale",
-                            )
-                            val speedView = LocalView.current
-                            Box(
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .widthIn(min = 48.dp)
-                                    .clip(CircleShape)
-                                    .clickable(
-                                        interactionSource = speedInteraction,
-                                        indication = null,
-                                        role = Role.Button,
-                                    ) {
-                                        speedView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                        val cycle = listOf(1.0f, 1.25f, 1.5f, 2.0f, 0.5f, 0.75f)
-                                        val idx = cycle.indexOf(playbackSpeed)
-                                        val next = if (idx >= 0) cycle[(idx + 1) % cycle.size] else 1.0f
-                                        onPlaybackSpeedChange(next)
-                                        controlsVisible = true
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .graphicsLayer {
-                                            scaleX = speedScale
-                                            scaleY = speedScale
-                                        }
-                                        .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.65f), CircleShape)
-                                        .border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = formatPlaybackSpeed(playbackSpeed),
-                                        color = if (playbackSpeed != 1.0f) {
-                                            XBlue
-                                        } else {
-                                            Color.White
-                                        },
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = FontWeight.Medium,
-                                            fontFeatureSettings = "tnum",
-                                        ),
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    )
-                                }
                             }
                             Spacer(modifier = Modifier.weight(1f))
                             Text(

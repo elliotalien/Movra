@@ -134,7 +134,6 @@ class MainActivity : ComponentActivity() {
                         val mediaSaver = remember { MediaStoreSaver.create(this@MainActivity) }
                         val historyStore = remember { DownloadHistoryStore(this@MainActivity, tdScope) }
                         val hideTextMessages by displaySettings.hideTextMessages.collectAsState()
-                        val playbackSpeed by displaySettings.playbackSpeed.collectAsState()
                         val chats by chatListViewModel.chats.collectAsState()
                         val pendingStore = remember { PendingJobsStore(this@MainActivity, tdScope) }
                         val app = application as MovraApplication
@@ -279,12 +278,6 @@ class MainActivity : ComponentActivity() {
                                     onToggleHideTextMessages = {
                                         composeScope.launch {
                                             displaySettings.setHideTextMessages(!hideTextMessages)
-                                        }
-                                    },
-                                    playbackSpeed = playbackSpeed,
-                                    onSelectPlaybackSpeed = { speed ->
-                                        composeScope.launch {
-                                            displaySettings.setPlaybackSpeed(speed)
                                         }
                                     },
                                     cacheStats = cacheStats,
