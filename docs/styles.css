@@ -4,7 +4,7 @@
   --well: #202327;
   --border: #2f3336;
   --text: #e7e9ea;
-  --muted: #71767b;
+  --muted: #8b9196;
   --blue: #1d9bf0;
   --blue-tint: #0c2b42;
   --green: #00ba7c;
@@ -42,7 +42,7 @@ a:hover {
 }
 
 code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: ui-monospace, monospace;
   font-size: 0.88em;
   background: var(--well);
   padding: 2px 6px;
