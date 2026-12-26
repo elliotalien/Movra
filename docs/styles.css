@@ -268,6 +268,56 @@ h1 {
 }
 
 /* Interactive OLED Capture Sheet Widget */
+/* Hero Phone Render */
+.hero-device {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.hero-phones-img {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+  border-radius: 16px;
+}
+
+.demo-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 48px;
+  align-items: center;
+}
+
+.demo-copy h2 {
+  margin: 0 0 12px;
+  font-size: clamp(26px, 3.2vw, 36px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.demo-copy p {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 360px;
+}
+
+@media (max-width: 960px) {
+  .demo-layout {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .hero-phones-img {
+    max-width: 360px;
+  }
+}
+
 .widget-shell {
   background: var(--surface);
   border: 1px solid var(--border);
