@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -95,9 +96,10 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background,
                     contentColor = MaterialTheme.colorScheme.onBackground
                 ) {
-                    // One TDLib client for the activity's life. Logout reuses it
-                    // (TDLib returns to WaitTdlibParameters; AuthViewModel restarts).
-                    val client = remember { TdClient.create(tdScope) }
+                    // Recreated when TDLib closes after logout so sign-in starts
+                    // cleanly on a fresh client instead of hitting AuthorizationStateClosed.
+                    var clientSession by remember { mutableIntStateOf(0) }
+                    val client = remember(clientSession) { TdClient.create(tdScope) }
                     SideEffect { activeClient = client }
 
                     val authFactory = remember(client) {
@@ -105,13 +107,19 @@ class MainActivity : ComponentActivity() {
                             @Suppress("UNCHECKED_CAST")
                             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                                 when (modelClass) {
-                                    AuthViewModel::class.java -> AuthViewModel(client) as T
+                                    AuthViewModel::class.java -> AuthViewModel(
+                                        client = client,
+                                        onSessionClosed = { clientSession++ },
+                                    ) as T
                                     ChatListViewModel::class.java -> ChatListViewModel(client) as T
                                     else -> throw IllegalArgumentException("Unknown ViewModel: $modelClass")
                                 }
                         }
                     }
-                    val authViewModel: AuthViewModel = viewModel(factory = authFactory)
+                    val authViewModel: AuthViewModel = viewModel(
+                        key = "auth-$clientSession",
+                        factory = authFactory,
+                    )
                     val authState by authViewModel.state.collectAsState()
                     val composeScope = rememberCoroutineScope()
 
@@ -128,7 +136,10 @@ class MainActivity : ComponentActivity() {
                     }
 
                     if (authState is AuthUiState.Ready) {
-                        val chatListViewModel: ChatListViewModel = viewModel(factory = authFactory)
+                        val chatListViewModel: ChatListViewModel = viewModel(
+                            key = "chats-$clientSession",
+                            factory = authFactory,
+                        )
                         var selectedChatId by remember { mutableStateOf<Long?>(null) }
                         LaunchedEffect(authState) { chatListViewModel.load() }
 

@@ -77,7 +77,10 @@ object AuthErrorText {
     }
 }
 
-class AuthViewModel(private val client: TdClient) : ViewModel() {
+class AuthViewModel(
+    private val client: TdClient,
+    private val onSessionClosed: () -> Unit = {},
+) : ViewModel() {
 
     private val _state = MutableStateFlow<AuthUiState>(AuthUiState.WaitingParameters)
     val state: StateFlow<AuthUiState> = _state.asStateFlow()
@@ -88,6 +91,7 @@ class AuthViewModel(private val client: TdClient) : ViewModel() {
     private var submittedPhone: String = ""
     private var lastConfig: TdConfig? = null
     private var restartConfig: TdConfig? = null
+    private var restartingSession = false
 
     init {
         viewModelScope.launch {
@@ -100,6 +104,17 @@ class AuthViewModel(private val client: TdClient) : ViewModel() {
     }
 
     private fun applyState(authorizationState: TdApi.AuthorizationState) {
+        if (restartingSession && authorizationState is TdApi.AuthorizationStateClosing) {
+            _state.value = AuthUiState.LoggingOut
+            return
+        }
+        if (restartingSession && authorizationState is TdApi.AuthorizationStateClosed) {
+            restartingSession = false
+            restartConfig = null
+            _state.value = AuthUiState.WaitingParameters
+            onSessionClosed()
+            return
+        }
         val mapped = AuthStateMapper.map(authorizationState)
         _state.value = if (mapped is AuthUiState.EnterCode && mapped.phoneTail.isEmpty()) {
             mapped.copy(phoneTail = submittedPhone.takeLast(4))
@@ -137,35 +152,46 @@ class AuthViewModel(private val client: TdClient) : ViewModel() {
     }
 
     /**
-     * Sends `LogOut` on the SAME client; when TDLib returns to
-     * `WaitTdlibParameters` the collector re-sends stored parameters.
-     * Returns true when TDLib accepted the log-out.
+     * Sends `LogOut` on the current client. TDLib transitions through
+     * `LoggingOut` -> `Closing` -> `Closed`, where [onSessionClosed] asks the
+     * host to spin up a fresh `TdClient` that lands back on phone sign-in.
      */
     suspend fun logout(): Boolean {
         restartConfig = lastConfig
+        restartingSession = true
+        _state.value = AuthUiState.LoggingOut
         return try {
             client.send<TdApi.Ok>(TdApi.LogOut())
             true
         } catch (e: TdException) {
+            restartingSession = false
             restartConfig = null
             _error.value = AuthErrorText.map(e)
             false
         }
     }
 
-    /** Escape hatch from dead-end states: log out and restart sign-in on the same client. */
+    /** Escape hatch from dead-end states: recreate the TDLib session for fresh sign-in. */
     fun restartSignIn() {
         val config = lastConfig ?: return
-        restartConfig = config
         _error.value = null
+        if (_state.value is AuthUiState.Fatal) {
+            restartingSession = false
+            restartConfig = null
+            _state.value = AuthUiState.WaitingParameters
+            onSessionClosed()
+            return
+        }
+        restartConfig = config
+        restartingSession = true
         viewModelScope.launch {
             try {
                 client.send<TdApi.Ok>(TdApi.LogOut())
             } catch (e: TdException) {
-                // Already logged out / never logged in: parameters restart still applies.
-                restartConfig = config
+                restartingSession = false
+                restartConfig = null
                 _state.value = AuthUiState.WaitingParameters
-                start(config)
+                onSessionClosed()
             }
         }
     }
