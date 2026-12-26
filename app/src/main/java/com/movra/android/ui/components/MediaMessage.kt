@@ -538,12 +538,9 @@ private fun MediaRow(
     previewKey: String = "",
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(
+    LiquidGlassSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = colors.surface,
-        contentColor = colors.onSurface,
-        border = BorderStroke(Dp.Hairline, colors.outlineVariant),
+        shape = RoundedCornerShape(20.dp),
     ) {
         Row(
             modifier = Modifier
@@ -561,12 +558,13 @@ private fun MediaRow(
                     modifier = Modifier.size(44.dp),
                 )
             } else {
+                val wellShape = RoundedCornerShape(14.dp)
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.surfaceVariant)
-                        .border(0.5.dp, colors.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
+                        .clip(wellShape)
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(0.6.dp, Color.White.copy(alpha = 0.18f), wellShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     MovraIcon(
@@ -649,7 +647,7 @@ private fun AlbumCell(
     onOpenItem: (AlbumItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.clip(MaterialTheme.shapes.medium)) {
+    Box(modifier = modifier.clip(MediaPlateShape)) {
         ThumbnailTile(
             fileId = item.thumbFileId,
             cacheKey = if (chatId != 0L && item.messageId != 0L) {
@@ -740,7 +738,7 @@ private fun ThumbnailTile(
     loading: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    val shape = if (round) CircleShape else MaterialTheme.shapes.medium
+    val shape = if (round) CircleShape else MediaPlateShape
     val context = LocalContext.current
     val model = remember(fileId, cacheKey, cacheBucket) {
         if (fileId != null && fileId > 0) {
@@ -786,7 +784,7 @@ private fun ThumbnailTile(
             .then(sizeModifier)
             .clip(shape)
             .background(colors.surfaceVariant)
-            .border(0.5.dp, colors.outlineVariant.copy(alpha = 0.65f), shape)
+            .border(0.75.dp, MediaPlateRimColor, shape)
             .then(clickModifier)
             .clearAndSetSemantics {
                 contentDescription = if (badge != null) "$label, $badge" else label
@@ -837,10 +835,10 @@ private fun ThumbnailTile(
         }
         badge?.let {
             Surface(
-                shape = MaterialTheme.shapes.extraSmall,
-                color = colors.scrim.copy(alpha = 0.72f),
+                shape = CircleShape,
+                color = Color.Black.copy(alpha = 0.56f),
                 contentColor = Color.White,
-                border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.22f)),
+                border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.22f)),
                 modifier = Modifier
                     .align(if (round) Alignment.BottomCenter else Alignment.BottomEnd)
                     .padding(if (round) 14.dp else 8.dp),
@@ -849,7 +847,7 @@ private fun ThumbnailTile(
                     text = it,
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                 )
             }
         }
@@ -858,8 +856,8 @@ private fun ThumbnailTile(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(colors.scrim.copy(alpha = 0.55f))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+                    .background(Color.Black.copy(alpha = 0.52f))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.26f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (loading) {
@@ -939,9 +937,9 @@ private fun InlineAnimationTile(
     Box(
         modifier = modifier
             .fitMedia(mediaRatio ?: DEFAULT_MEDIA_RATIO, mediaMaxHeight())
-            .clip(MaterialTheme.shapes.medium)
+            .clip(MediaPlateShape)
             .background(Color.Black)
-            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.medium)
+            .border(0.75.dp, MediaPlateRimColor, MediaPlateShape)
             .then(clickModifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -995,9 +993,9 @@ private fun AnimatedGifTile(
     Box(
         modifier = modifier
             .fitMedia(mediaRatio ?: DEFAULT_MEDIA_RATIO, mediaMaxHeight())
-            .clip(MaterialTheme.shapes.medium)
+            .clip(MediaPlateShape)
             .background(colors.surfaceVariant)
-            .border(0.5.dp, colors.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.medium)
+            .border(0.75.dp, MediaPlateRimColor, MediaPlateShape)
             .then(clickModifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -1042,5 +1040,7 @@ private fun AnimatedGifTile(
 }
 
 private const val DEFAULT_MEDIA_RATIO = 4f / 3f
+private val MediaPlateShape = RoundedCornerShape(18.dp)
+private val MediaPlateRimColor = Color.White.copy(alpha = 0.14f)
 
 

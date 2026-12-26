@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -12,9 +13,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,10 +39,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,16 +54,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.movra.android.domain.ChatViewModel
 import com.movra.android.domain.MediaFilter
 import com.movra.android.domain.matchesFilter
+import com.movra.android.ui.components.LiquidGlassBackdrop
+import com.movra.android.ui.components.LiquidGlassOrb
+import com.movra.android.ui.components.LiquidGlassPill
+import com.movra.android.ui.components.LiquidGlassSurface
 import com.movra.android.ui.components.MediaMessage
 import com.movra.android.ui.components.MovraEmptyState
 import com.movra.android.ui.components.MovraErrorBanner
@@ -79,7 +78,6 @@ fun ChatScreen(
     title: String = "",
     onBack: () -> Unit,
     hideTextMessages: Boolean = false,
-    autoDownloadEnabled: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
@@ -147,10 +145,8 @@ fun ChatScreen(
     }
     val coroutineScope = rememberCoroutineScope()
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+    LiquidGlassBackdrop(
+        modifier = modifier.fillMaxSize()
     ) {
         Column(
             modifier = Modifier
@@ -162,7 +158,6 @@ fun ChatScreen(
                 title = title,
                 onBack = onBack,
                 hideTextMessages = hideTextMessages,
-                autoDownloadEnabled = autoDownloadEnabled,
                 elevated = topBarElevated,
             )
 
@@ -264,87 +259,86 @@ internal fun ChatTopBar(
     title: String,
     onBack: () -> Unit,
     hideTextMessages: Boolean = false,
-    autoDownloadEnabled: Boolean = false,
     elevated: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
-    val barContainerColor by animateColorAsState(
-        targetValue = if (elevated) colors.surface else colors.background,
-        animationSpec = tween(durationMillis = 180),
-        label = "chatTopBarColor",
+    val capsuleTint by animateColorAsState(
+        targetValue = if (elevated) {
+            Color(0xFF231319).copy(alpha = 0.78f)
+        } else {
+            Color(0xFF1F1116).copy(alpha = 0.60f)
+        },
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "chatTopBarCapsuleTint",
     )
-    val dividerColor by animateColorAsState(
-        targetValue = if (elevated) colors.outlineVariant else colors.outlineVariant.copy(alpha = 0.45f),
-        animationSpec = tween(durationMillis = 180),
-        label = "chatTopBarDivider",
+    val borderAlpha by animateFloatAsState(
+        targetValue = if (elevated) 0.30f else 0.22f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "chatTopBarBorderAlpha",
     )
 
-    Column(
+    Row(
         modifier = Modifier
-            .background(barContainerColor)
-            .statusBarsPadding(),
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .padding(start = 4.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        LiquidGlassOrb(
+            onClick = onBack,
+            contentDescription = "Back",
+            size = 48.dp,
+            tintColor = capsuleTint,
+            borderAlpha = borderAlpha,
         ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.size(48.dp),
+            MovraIcon(
+                icon = MovraIcon.Back,
+                contentDescription = null,
+                tint = colors.onBackground,
+            )
+        }
+        LiquidGlassSurface(
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp),
+            shape = CircleShape,
+            tintColor = capsuleTint,
+            highlightAlpha = if (elevated) 0.22f else 0.16f,
+            borderAlpha = borderAlpha,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                MovraIcon(
-                    icon = MovraIcon.Back,
-                    contentDescription = "Back",
-                    tint = colors.onBackground,
-                )
-            }
-            Spacer(modifier = Modifier.width(4.dp))
-            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title.ifBlank { "Chat" },
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = colors.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
-                if (hideTextMessages || autoDownloadEnabled) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (hideTextMessages) {
-                            QuietBarBadge("Media only")
-                        }
-                        if (autoDownloadEnabled) {
-                            QuietBarBadge("Auto-save")
-                        }
+                if (hideTextMessages) {
+                    LiquidGlassPill(
+                        selected = true,
+                        modifier = Modifier.heightIn(min = 24.dp),
+                    ) {
+                        Text(
+                            text = "Media only",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onTertiaryContainer,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
                     }
                 }
             }
         }
-        HorizontalDivider(
-            thickness = Dp.Hairline,
-            color = dividerColor,
-        )
-    }
-}
-
-@Composable
-private fun QuietBarBadge(label: String) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        shape = CircleShape,
-        color = colors.surfaceVariant,
-        contentColor = colors.onSurfaceVariant,
-        border = BorderStroke(Dp.Hairline, colors.outlineVariant),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-        )
     }
 }
 
@@ -354,40 +348,35 @@ private fun MediaFilterStrip(
     onSelect: (MediaFilter) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(modifier = Modifier.fillMaxWidth()) {
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(MediaFilter.entries, key = { it.name }) { filter ->
-                val isSelected = filter == selected
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isSelected) colors.primary else colors.surface,
-                    contentColor = if (isSelected) colors.onPrimary else colors.onSurfaceVariant,
-                    border = if (isSelected) null else BorderStroke(Dp.Hairline, colors.outlineVariant),
-                    modifier = Modifier
-                        .heightIn(min = 36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(role = Role.Tab) { onSelect(filter) },
-                ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = filter.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                        )
-                    }
-                }
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(MediaFilter.entries, key = { it.name }) { filter ->
+            val isSelected = filter == selected
+            val labelColor by animateColorAsState(
+                targetValue = if (isSelected) colors.onTertiaryContainer else colors.onSurfaceVariant,
+                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                label = "filterPillText",
+            )
+            LiquidGlassPill(
+                selected = isSelected,
+                onClick = { onSelect(filter) },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .widthIn(min = 56.dp),
+            ) {
+                Text(
+                    text = filter.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = labelColor,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
             }
         }
-        HorizontalDivider(
-            thickness = Dp.Hairline,
-            color = colors.outlineVariant.copy(alpha = 0.6f),
-        )
     }
 }
 
@@ -396,26 +385,19 @@ private fun ScrollToBottomDisc(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
+    LiquidGlassOrb(
         onClick = onClick,
-        shape = CircleShape,
-        color = colors.surface,
-        contentColor = colors.onSurface,
-        border = BorderStroke(Dp.Hairline, colors.outlineVariant),
-        modifier = modifier
-            .size(48.dp)
-            .semantics { contentDescription = "Scroll to bottom" },
+        contentDescription = "Scroll to bottom",
+        size = 48.dp,
+        modifier = modifier,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            MovraIcon(
-                icon = MovraIcon.ChevronRight,
-                contentDescription = null,
-                tint = colors.onSurface,
-                size = 20.dp,
-                modifier = Modifier.rotate(90f),
-            )
-        }
+        MovraIcon(
+            icon = MovraIcon.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+            size = 20.dp,
+            modifier = Modifier.rotate(90f),
+        )
     }
 }
 
@@ -423,14 +405,17 @@ private fun ScrollToBottomDisc(
 private fun ChatSkeleton() {
     val transition = rememberInfiniteTransition(label = "chatSkeletonPulse")
     val alpha by transition.animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1.0f,
+        initialValue = 0.45f,
+        targetValue = 0.92f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "chatSkeletonAlpha",
     )
+    val plateShape = RoundedCornerShape(18.dp)
+    val plateTint = Color(0xFF1F1116).copy(alpha = 0.56f)
+    val plateRim = Color.White.copy(alpha = 0.12f)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -447,16 +432,17 @@ private fun ChatSkeleton() {
                     modifier = Modifier
                         .fillMaxWidth(if (index == 0) 0.86f else 0.7f)
                         .aspectRatio(4f / 3f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .clip(plateShape)
+                        .background(plateTint)
+                        .border(0.75.dp, plateRim, plateShape),
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.66f)
                         .height(10.dp)
-                        .clip(MaterialTheme.shapes.extraSmall)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)),
+                        .clip(CircleShape)
+                        .background(plateTint),
                 )
             }
         }
