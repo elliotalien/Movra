@@ -158,7 +158,7 @@ internal fun ChatListContent(
     val density = LocalDensity.current
     val archivePullMaxPx = remember(density) { with(density) { 96.dp.toPx() } }
     val archiveArmPx = archivePullMaxPx * 0.85f
-    val archiveRowHeight = 72.dp
+    val archiveRowHeight = 76.dp
     val archiveRowHeightPx = remember(density) { with(density) { archiveRowHeight.toPx() } }
     val archiveHintHeight = 60.dp
     val archiveHintHeightPx = remember(density) { with(density) { archiveHintHeight.toPx() } }
@@ -236,16 +236,6 @@ internal fun ChatListContent(
         animationSpec = tween(durationMillis = 200),
         label = "archiveReveal",
     )
-    val isScrolled by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
-        }
-    }
-    val headerDividerAlpha by animateFloatAsState(
-        targetValue = if (isScrolled) 1f else 0f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "headerDividerAlpha",
-    )
     // Ask for the next page while a few rows are still below the fold.
     val nearEnd by remember {
         derivedStateOf {
@@ -280,10 +270,6 @@ internal fun ChatListContent(
             } else {
                 ChatListHeader()
             }
-            HorizontalDivider(
-                thickness = XHairline,
-                color = XDivider.copy(alpha = if (isScrolled) 1f else 0.7f * headerDividerAlpha + 0.3f),
-            )
 
             if (archivePullEnabled && archivePullFraction > 0.001f) {
                 val pullBgColor by animateColorAsState(
@@ -393,7 +379,7 @@ internal fun ChatListContent(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .nestedScroll(archivePull),
-                            contentPadding = PaddingValues(top = 0.dp, bottom = 112.dp),
+                            contentPadding = PaddingValues(top = 4.dp, bottom = 112.dp),
                         ) {
                             if (!showArchived && error != null) {
                                 item(key = "chat-list-error") {
@@ -404,14 +390,8 @@ internal fun ChatListContent(
                                     )
                                 }
                             }
-                            itemsIndexed(visibleChats, key = { _, chat -> chat.chatId }) { index, chat ->
+                            itemsIndexed(visibleChats, key = { _, chat -> chat.chatId }) { _, chat ->
                                 ChatRow(chat = chat, onClick = { onChatSelected(chat.chatId) })
-                                if (index < visibleChats.lastIndex) {
-                                    HorizontalDivider(
-                                        thickness = XHairline,
-                                        color = XDivider,
-                                    )
-                                }
                             }
                             if (loadingMore && !showArchived) {
                                 item(key = "chat-list-loading-more") {
@@ -491,79 +471,70 @@ private fun ChatListHeader() {
 
 @Composable
 private fun ArchivedRow(count: Int, onClick: () -> Unit) {
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(XBlack),
+            .background(XBlack)
+            .heightIn(min = 72.dp)
+            .clickable(role = Role.Button, onClickLabel = "Open archived chats", onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 71.dp)
-                .clickable(role = Role.Button, onClickLabel = "Open archived chats", onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(XSurface)
+                .border(
+                    width = XHairline,
+                    color = XDivider,
+                    shape = CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(XSurface)
-                    .border(
-                        width = XHairline,
-                        color = XDivider,
-                        shape = CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                MovraIcon(
-                    icon = MovraIcon.Archive,
-                    contentDescription = null,
-                    size = 20.dp,
-                    tint = XBlue,
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Archived",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = XTextPrimary,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Hidden from main list",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = XTextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(XInputFill),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = count.toString(),
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = XTextPrimary,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                )
-            }
-            Spacer(modifier = Modifier.width(6.dp))
             MovraIcon(
-                icon = MovraIcon.ChevronRight,
+                icon = MovraIcon.Archive,
                 contentDescription = null,
                 size = 20.dp,
-                tint = XTextSecondary,
+                tint = XBlue,
             )
         }
-        HorizontalDivider(
-            thickness = XHairline,
-            color = XDivider,
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Archived",
+                style = MaterialTheme.typography.titleMedium,
+                color = XTextPrimary,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "Hidden from main list",
+                style = MaterialTheme.typography.bodyMedium,
+                color = XTextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(XInputFill),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = XTextPrimary,
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+            )
+        }
+        Spacer(modifier = Modifier.width(6.dp))
+        MovraIcon(
+            icon = MovraIcon.ChevronRight,
+            contentDescription = null,
+            size = 20.dp,
+            tint = XTextSecondary,
         )
     }
 }
@@ -616,9 +587,9 @@ private fun ChatRow(chat: ChatListItem, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp)
+            .heightIn(min = 76.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -717,8 +688,8 @@ private fun ChatListSkeleton() {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(72.dp)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .height(76.dp)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -747,12 +718,6 @@ private fun ChatListSkeleton() {
                             .background(XSurface),
                     )
                 }
-            }
-            if (it < 6) {
-                HorizontalDivider(
-                    thickness = XHairline,
-                    color = XDivider,
-                )
             }
         }
     }
