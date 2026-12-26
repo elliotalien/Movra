@@ -45,9 +45,9 @@ import kotlin.math.roundToInt
 /**
  * The MOVRA download affordance rendered as a refractive Liquid Glass orb on top
  * of media plates. Idle: translucent dark glass with a directional white rim and
- * download arrow. Queued/downloading: luminous blood-crimson progress arc, tap
- * cancels. Done: oxblood-glass disc with a crimson check. Failed: crimson-error
- * glass retry glyph. Always a 48dp touch target with a spoken label.
+ * download arrow. Queued/downloading: luminous emerald progress arc, tap
+ * cancels. Done: emerald-tinted obsidian glass disc with an emerald check. Failed:
+ * error-tinted glass retry glyph. Always a 48dp touch target with a spoken label.
  */
 @Composable
 fun MovraDownloadButton(
@@ -77,18 +77,18 @@ fun MovraDownloadButton(
     val targetBackground = when (status) {
         DownloadStatus.FAILED -> colors.errorContainer.copy(alpha = 0.78f)
         DownloadStatus.DONE -> colors.tertiaryContainer.copy(alpha = 0.80f)
-        DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING -> Color(0xFF160B0F).copy(alpha = 0.74f)
-        else -> Color(0xFF1A0D12).copy(alpha = 0.66f)
+        DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING -> Color(0xFF16161C).copy(alpha = 0.74f)
+        else -> Color(0xFF18181E).copy(alpha = 0.66f)
     }
     val targetForeground = when (status) {
         DownloadStatus.FAILED -> colors.error
         DownloadStatus.DONE -> colors.tertiary
-        else -> Color(0xFFFFF5F6)
+        else -> Color.White
     }
     val targetBorderStart = when (status) {
         DownloadStatus.DONE -> colors.tertiary.copy(alpha = 0.60f)
         DownloadStatus.FAILED -> colors.error.copy(alpha = 0.50f)
-        else -> Color(0xFFFFF2F4).copy(alpha = 0.34f)
+        else -> Color.White.copy(alpha = 0.34f)
     }
     val targetBorderEnd = when (status) {
         DownloadStatus.DONE -> colors.tertiary.copy(alpha = 0.20f)

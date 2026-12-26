@@ -40,14 +40,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 private val BackdropBase = Color(0xFF070709)
-private val AmbientCrimsonPool = Color(0xFF1E2028)
-private val AmbientOxbloodPool = Color(0xFF161820)
-private val SpecularRoseWhite = Color(0xFFFFFFFF)
-private val RimCrimsonTint = Color(0xFFFFFFFF)
+private val AmbientTopPool = Color(0xFF1E2028)
+private val AmbientBottomPool = Color(0xFF161820)
+private val SpecularWhite = Color(0xFFFFFFFF)
+private val RimNeutralTint = Color(0xFFFFFFFF)
 
 /**
- * Atmospheric obsidian-oxblood canvas with two ultra-soft radial ambient light
- * pools so translucent Liquid Glass surfaces have subtle crimson luminance to
+ * Atmospheric obsidian canvas with two ultra-soft radial ambient light
+ * pools so translucent Liquid Glass surfaces have subtle cool luminance to
  * refract across the screen.
  */
 @Composable
@@ -63,8 +63,8 @@ fun LiquidGlassBackdrop(
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            AmbientCrimsonPool.copy(alpha = 0.28f),
-                            AmbientCrimsonPool.copy(alpha = 0.10f),
+                            AmbientTopPool.copy(alpha = 0.28f),
+                            AmbientTopPool.copy(alpha = 0.10f),
                             Color.Transparent,
                         ),
                         center = Offset(size.width * 0.92f, size.height * 0.08f),
@@ -78,8 +78,8 @@ fun LiquidGlassBackdrop(
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            AmbientOxbloodPool.copy(alpha = 0.22f),
-                            AmbientOxbloodPool.copy(alpha = 0.08f),
+                            AmbientBottomPool.copy(alpha = 0.22f),
+                            AmbientBottomPool.copy(alpha = 0.08f),
                             Color.Transparent,
                         ),
                         center = Offset(size.width * 0.10f, size.height * 0.90f),
@@ -109,10 +109,10 @@ fun LiquidGlassSurface(
 ) {
     val rimBrush = Brush.linearGradient(
         colors = listOf(
-            SpecularRoseWhite.copy(alpha = borderAlpha),
+            SpecularWhite.copy(alpha = borderAlpha),
             Color.White.copy(alpha = borderAlpha * 0.42f),
             Color.White.copy(alpha = borderAlpha * 0.12f),
-            RimCrimsonTint.copy(alpha = borderAlpha * 0.28f),
+            RimNeutralTint.copy(alpha = borderAlpha * 0.28f),
         ),
     )
 
@@ -144,7 +144,7 @@ fun LiquidGlassSurface(
 
 /**
  * Capsule (CircleShape) Liquid Glass pill with luminous specular rim,
- * crimson/bone selected state, and tactile spring press scale when clickable.
+ * emerald/obsidian selected state, and tactile spring press scale when clickable.
  */
 @Composable
 fun LiquidGlassPill(
@@ -167,19 +167,19 @@ fun LiquidGlassPill(
     )
 
     val targetTint = if (selected) {
-        Color(0xFF47141E).copy(alpha = 0.82f)
+        Color(0xFF132E1C).copy(alpha = 0.86f)
     } else {
         Color(0xFF1C1C23).copy(alpha = 0.60f)
     }
     val targetBorderTop = if (selected) {
-        Color(0xFFFFD6DA).copy(alpha = 0.44f)
+        Color(0xFF30D158).copy(alpha = 0.48f)
     } else {
-        SpecularRoseWhite.copy(alpha = 0.26f)
+        SpecularWhite.copy(alpha = 0.26f)
     }
     val targetBorderBottom = if (selected) {
-        RimCrimsonTint.copy(alpha = 0.50f)
+        Color(0xFF30D158).copy(alpha = 0.24f)
     } else {
-        RimCrimsonTint.copy(alpha = 0.14f)
+        RimNeutralTint.copy(alpha = 0.14f)
     }
     val highlightAlpha = if (selected) 0.22f else 0.16f
 
@@ -281,10 +281,10 @@ fun LiquidGlassOrb(
 
     val rimBrush = Brush.linearGradient(
         colors = listOf(
-            SpecularRoseWhite.copy(alpha = borderAlpha),
+            SpecularWhite.copy(alpha = borderAlpha),
             Color.White.copy(alpha = borderAlpha * 0.36f),
             Color.White.copy(alpha = borderAlpha * 0.10f),
-            RimCrimsonTint.copy(alpha = borderAlpha * 0.24f),
+            RimNeutralTint.copy(alpha = borderAlpha * 0.24f),
         ),
     )
 

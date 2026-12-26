@@ -1,36 +1,36 @@
 ---
 name: MOVRA for Android
-description: Dark Blood × Liquid Glass — an obsidian-oxblood atmospheric instrument with luminous translucent glass controls and a blood crimson accent.
+description: Obsidian Dark × Liquid Glass — a neutral deep-charcoal atmospheric instrument with luminous translucent glass controls and an emerald accent.
 colors:
-  background: "#080406"
-  surface: "#140B0E"
-  surface-container-lowest: "#060305"
-  surface-container-low: "#11080B"
-  surface-container: "#170C10"
-  surface-container-high: "#201217"
-  surface-container-highest: "#29181E"
-  primary: "#F6EFF0"
-  on-primary: "#14080B"
-  primary-container: "#2C171D"
-  on-primary-container: "#FAF3F4"
-  secondary: "#CFB8BC"
-  on-secondary: "#1E1014"
-  secondary-container: "#2B171D"
-  on-secondary-container: "#F0E1E3"
-  tertiary: "#E03C4E"
-  on-tertiary: "#FFF5F6"
-  tertiary-container: "#3F111A"
-  on-tertiary-container: "#FFD6DA"
-  on-surface: "#F6EFF0"
-  on-surface-variant: "#B5A3A7"
-  outline: "#5C3D45"
-  outline-variant: "#362127"
-  error: "#FF6B73"
-  on-error: "#5C0A13"
-  error-container: "#471219"
-  on-error-container: "#FFDAD9"
-  ambient-crimson-pool: "#3D0E1B"
-  ambient-oxblood-pool: "#280912"
+  background: "#070709"
+  surface: "#121216"
+  surface-container-lowest: "#050507"
+  surface-container-low: "#101014"
+  surface-container: "#16161B"
+  surface-container-high: "#1E1E24"
+  surface-container-highest: "#26262E"
+  primary: "#F5F5F7"
+  on-primary: "#0C0C0F"
+  primary-container: "#23232A"
+  on-primary-container: "#F7F7FA"
+  secondary: "#C4C4CC"
+  on-secondary: "#16161B"
+  secondary-container: "#222229"
+  on-secondary-container: "#EAEAF0"
+  tertiary: "#30D158"
+  on-tertiary: "#04220D"
+  tertiary-container: "#132E1C"
+  on-tertiary-container: "#B8F5C8"
+  on-surface: "#F5F5F7"
+  on-surface-variant: "#9E9EA8"
+  outline: "#3A3A44"
+  outline-variant: "#26262E"
+  error: "#FF453A"
+  on-error: "#5C0A08"
+  error-container: "#3A1514"
+  on-error-container: "#FFDAD8"
+  ambient-top-pool: "#1E2028"
+  ambient-bottom-pool: "#161820"
 typography:
   headline-large:
     fontFamily: "Roboto, sans-serif"
@@ -122,34 +122,34 @@ components:
     rounded: "{rounded.full}"
     height: "52px"
   glass-surface:
-    backgroundColor: "#1F11169E"
+    backgroundColor: "#18181EA3"
     border: "0.85dp directional gradient rim"
     rounded: "24px"
   glass-pill:
-    backgroundColor: "#1F111699"
-    selectedBackgroundColor: "#47141ED1"
+    backgroundColor: "#1C1C2399"
+    selectedBackgroundColor: "#132E1CDB"
     rounded: "{rounded.full}"
   glass-orb:
-    backgroundColor: "#221318B3"
+    backgroundColor: "#1E1E25C7"
     rounded: "{rounded.full}"
     size: "48px"
   download-button-idle:
-    backgroundColor: "#1A0D12A8"
-    textColor: "#FFF5F6"
+    backgroundColor: "#18181EA8"
+    textColor: "#FFFFFF"
     rounded: "{rounded.full}"
     size: "48px"
   download-button-done:
-    backgroundColor: "#3F111ACC"
+    backgroundColor: "#132E1CCC"
     textColor: "{colors.tertiary}"
     rounded: "{rounded.full}"
     size: "48px"
   download-button-failed:
-    backgroundColor: "#471219C7"
+    backgroundColor: "#3A1514C7"
     textColor: "{colors.error}"
     rounded: "{rounded.full}"
     size: "48px"
   floating-button:
-    backgroundColor: "#221318B8"
+    backgroundColor: "#1E1E25D1"
     rounded: "{rounded.full}"
     discSize: "56px"
     touchTarget: "64px"
@@ -159,14 +159,14 @@ components:
 
 ## Overview
 
-**Creative North Star: "Dark Blood × Liquid Glass"**
+**Creative North Star: "Obsidian Dark × Liquid Glass"**
 
-MOVRA blends the optical clarity and tactile floating geometry of iOS 26 Liquid Glass with a deep obsidian-oxblood dark theme. The canvas is an always-dark atmospheric void (`#080406`) warmed by ultra-soft radial crimson light pools (`#3D0E1B`, `#280912`), giving translucent glass surfaces subtle luminance to refract. Controls float as crisp capsules and circular orbs with specular top-edge catchlights, directional `0.85dp` gradient rims, spring press physics, and `CLOCK_TICK` haptics.
+MOVRA blends the optical clarity and tactile floating geometry of Liquid Glass with a neutral deep-charcoal Obsidian Dark theme. The canvas is an always-dark atmospheric void (`#070709`) lifted by ultra-soft radial slate light pools (`#1E2028`, `#161820`), giving translucent glass surfaces subtle cool luminance to refract. Controls float as crisp capsules and circular orbs with specular top-edge catchlights, directional `0.85dp` gradient rims, spring press physics, and `CLOCK_TICK` haptics.
 
 **Key Characteristics:**
-- Always-dark obsidian-oxblood palette (`#080406` base, `#140B0E` surface).
-- High-contrast bone-ivory typography (`#F6EFF0`, `>= 4.5:1` contrast).
-- One luminous blood crimson accent (`#E03C4E`) reserved for active states, download progress, completion checks, and subtle rim glints.
+- Always-dark neutral obsidian palette (`#070709` base, `#121216`–`#26262E` surfaces).
+- High-contrast white-silver typography (`#F5F5F7`, `>= 4.5:1` contrast).
+- One luminous emerald accent (`#30D158`) with a deep emerald container (`#132E1C`) reserved for active states, download progress, completion checks, and subtle rim glints.
 - Pure Jetpack Compose Liquid Glass primitives (API 29+, zero third-party dependencies).
 - Capsule (`CircleShape`) and squircle geometry (`20–28dp`).
 - Specular top-edge sheen + directional gradient rims (`0.85dp`) rather than flat borders.
@@ -175,23 +175,23 @@ MOVRA blends the optical clarity and tactile floating geometry of iOS 26 Liquid 
 ## Colors
 
 ### Primary & Text
-- **Bone Ivory (`#F6EFF0`)**: Primary buttons, primary text, active titles, key icons.
-- **On Primary (`#14080B`)**: Text and glyphs inside bone-ivory capsule buttons.
-- **Secondary (`#CFB8BC`)** & **Muted Bone (`#B5A3A7`)**: Supporting copy, previews, timestamps, inactive icons.
+- **White Silver (`#F5F5F7`)**: Primary buttons, primary text, active titles, key icons.
+- **On Primary (`#0C0C0F`)**: Text and glyphs inside white-silver capsule buttons.
+- **Secondary (`#C4C4CC`)** & **Muted Text (`#9E9EA8`)**: Supporting copy, previews, timestamps, inactive icons.
 
-### Tertiary (Blood Crimson)
-- **Blood Crimson (`#E03C4E`)**: Download progress arcs, completed download check, active pill glints, focused states.
-- **Oxblood Container (`#3F111A`)**: Completed download glass tint and selected pill base.
-- **On Tertiary Container (`#FFD6DA`)**: High-contrast rose-white text over crimson-tinted glass.
+### Tertiary (Emerald)
+- **Emerald (`#30D158`)**: Download progress arcs, completed download check, active pill glints, focused states.
+- **Emerald Container (`#132E1C`)**: Completed download glass tint and selected pill base.
+- **On Tertiary Container (`#B8F5C8`)**: High-contrast mint-white text over emerald-tinted glass.
 
 ### Obsidian Surfaces
-- **Background (`#080406`)**: Deep atmospheric canvas.
-- **Surface (`#140B0E`)** & container ramp: `Lowest #060305` → `Low #11080B` → `Default #170C10` → `High #201217` → `Highest #29181E`.
-- **Ambient Light Pools**: Top-end `#3D0E1B` @ `28%` alpha; bottom-start `#280912` @ `22%` alpha.
-- **Outline (`#5C3D45`)** / **Outline Variant (`#362127`)**: Structural hairlines where glass rims aren't used.
+- **Background (`#070709`)**: Deep atmospheric canvas, also applied to the cold-launch window in `Theme.Movra` so startup begins pure obsidian with zero flash.
+- **Surface (`#121216`)** & container ramp: `Lowest #050507` → `Low #101014` → `Default #16161B` → `High #1E1E24` → `Highest #26262E`.
+- **Ambient Light Pools**: Top-end `#1E2028` @ `28%` alpha; bottom-start `#161820` @ `22%` alpha.
+- **Outline (`#3A3A44`)** / **Outline Variant (`#26262E`)**: Structural hairlines where glass rims aren't used.
 
 ### Error
-- **Error (`#FF6B73`)** and **Error Container (`#471219`)**: Crimson-tinted error glass banners and failed-download retry orbs.
+- **Error (`#FF453A`)** and **Error Container (`#3A1514`)**: Red-tinted error glass banners and failed-download retry orbs.
 
 ## Typography
 
@@ -201,30 +201,30 @@ MOVRA blends the optical clarity and tactile floating geometry of iOS 26 Liquid 
 - **Body**: `16sp/24sp`, `14sp/21sp`, `13sp/19sp`
 - **Label**: `14sp/20sp`, `12sp/16sp`, `11sp/16sp` (`tnum`)
 
-**Wordmark:** `MOVRA` in tracked uppercase (`labelLarge`, Bold, `5.2sp` letter spacing) followed by a `4dp` bone-ivory dot.
+**Wordmark:** `MOVRA` in tracked uppercase (`labelLarge`, Bold, `5.2sp` letter spacing) followed by a `4dp` white-silver dot.
 
 ## Liquid Glass Primitives (`ui/components/LiquidGlass.kt`)
 
 All primitives are pure Jetpack Compose (API 29+):
 
-1. **`LiquidGlassBackdrop`**: `#080406` base with two radial ambient crimson/oxblood pools drawn via `drawBehind`. Provides soft background luminance behind translucent controls.
-2. **`LiquidGlassSurface`**: Layered translucent container (`RoundedCornerShape(24.dp)` default) with tinted glass fill (`#1F1116` @ `62%`), vertical top-sheen specular highlight over the upper 42%, and a directional `0.85dp` gradient rim (bright rose-white catchlight top-left fading to subtle crimson glint bottom-right).
-3. **`LiquidGlassPill`**: `CircleShape` capsule with directional specular rim, smooth animated crimson/oxblood selected state (`#47141E` @ `82%`), and spring press scale (`0.95f`) + `CLOCK_TICK` haptic when clickable.
+1. **`LiquidGlassBackdrop`**: `#070709` base with two radial ambient slate pools (`AmbientTopPool`, `AmbientBottomPool`) drawn via `drawBehind`. Provides soft cool luminance behind translucent controls.
+2. **`LiquidGlassSurface`**: Layered translucent container (`RoundedCornerShape(24.dp)` default) with tinted glass fill (`#18181E` @ `64%`), vertical top-sheen specular highlight over the upper 42%, and a directional `0.85dp` gradient rim (`SpecularWhite` catchlight top-left fading to `RimNeutralTint` bottom-right).
+3. **`LiquidGlassPill`**: `CircleShape` capsule with directional specular rim, smooth animated emerald/obsidian selected state (`#132E1C` @ `86%` with `#30D158` rim glint), and spring press scale (`0.95f`) + `CLOCK_TICK` haptic when clickable.
 4. **`LiquidGlassOrb`**: Circular floating glass button (`48dp` default) with top specular crescent, directional `0.85dp` gradient rim, spring press scale (`0.93f`), and `CLOCK_TICK` haptic feedback.
 
 ## Components
 
-- **`MovraButton`**: Crisp `CircleShape` capsule luminous button (`52dp` min height). Bone-ivory fill with top specular sheen, directional rim, spring press (`0.96f`), and `CLOCK_TICK` haptic.
+- **`MovraButton`**: Crisp `CircleShape` capsule luminous button (`52dp` min height). White-silver fill with top specular sheen, directional rim, spring press (`0.96f`), and `CLOCK_TICK` haptic.
 - **`MovraEmptyState`**: Centered `72dp` Liquid Glass orb icon well, `titleMedium` heading, `bodyMedium` description, and optional `MovraButton` CTA.
-- **`MovraErrorBanner`**: Crimson-tinted Liquid Glass container (`RoundedCornerShape(20.dp)`) with directional error rim, alert icon, message, and Retry action.
+- **`MovraErrorBanner`**: Error-tinted Liquid Glass container (`RoundedCornerShape(20.dp)`) with directional error rim, alert icon, message, and Retry action.
 - **`MovraDownloadButton`**: Refractive `48dp` Liquid Glass orb on top of media plates:
-  - Idle: translucent dark glass (`#1A0D12` @ `66%`), top crescent sheen, directional white rim, bone-white download arrow.
-  - Queued: blood-crimson `MovraSpinner`.
-  - Downloading: smooth animated blood-crimson (`#E03C4E`) progress arc over translucent white track with tabular percent text.
-  - Done: oxblood-glass disc (`#3F111A` @ `80%`) with crimson rim and luminous crimson check glyph.
-  - Failed: crimson-error glass tint with retry glyph.
+  - Idle: translucent dark glass (`#18181E` @ `66%`), top crescent sheen, directional white rim, white download arrow.
+  - Queued: emerald `MovraSpinner`.
+  - Downloading: smooth animated emerald (`#30D158`) progress arc over translucent white track with tabular percent text.
+  - Done: emerald-tinted obsidian glass disc (`#132E1C` @ `80%`) with emerald rim and luminous emerald check glyph.
+  - Failed: error-tinted glass disc with retry glyph.
   - Interaction: spring press (`0.93f`) + `CLOCK_TICK` haptic.
-- **`MovraFloatingButton`**: Floating iOS 26 Liquid Glass orb — `56dp` translucent glass disc inside a `64dp` touch target, soft offset shadow (`10dp` elevation), directional specular top catchlight + `0.85dp` rim, spring press (`0.93f`) + `CLOCK_TICK` haptic.
+- **`MovraFloatingButton`**: Floating Liquid Glass orb — `56dp` translucent glass disc inside a `64dp` touch target, soft offset shadow (`10dp` elevation), directional specular top catchlight + `0.85dp` rim, spring press (`0.93f`) + `CLOCK_TICK` haptic.
 
 ## Elevation & Motion
 
@@ -245,14 +245,14 @@ All primitives are pure Jetpack Compose (API 29+):
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep the canvas always dark (`#080406`) with light status/navigation bar appearance disabled.
-- **Do** reserve Blood Crimson (`#E03C4E`) for downloads, progress, completion, selected glass states, and subtle rim glints.
+- **Do** keep the canvas always dark (`#070709`) with light status/navigation bar appearance disabled — including in the launch theme (`Theme.Movra`).
+- **Do** reserve Emerald (`#30D158`) for downloads, progress, completion, selected glass states, and subtle rim glints.
 - **Do** use `LiquidGlassSurface`, `LiquidGlassPill`, and `LiquidGlassOrb` for floating chrome and interactive controls.
 - **Do** keep touch targets `>= 48dp` and text contrast `>= 4.5:1`.
 - **Do** pair tactile spring scale animations with `CLOCK_TICK` haptics on interactive glass controls.
 
 ### Don't:
 - **Don't** introduce third-party blur/glass libraries; keep everything pure Compose API 29+.
-- **Don't** flood large surfaces with solid crimson; keep glass dark and translucent so bone-ivory type reads effortlessly.
+- **Don't** flood large surfaces with solid emerald; keep glass dark and translucent so `#F5F5F7` type reads effortlessly.
 - **Don't** skip specular catchlights or directional rims on glass surfaces — they are what distinguish Liquid Glass from flat translucent cards.
-- **Don't** use pure gray neutrals; tint all neutrals subtly toward oxblood/rose.
+- **Don't** mix warm/tinted legacy accents into neutral obsidian chrome.
