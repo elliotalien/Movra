@@ -6,7 +6,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,15 +47,6 @@ class DisplaySettingsStore(
         }
         .stateIn(scope, SharingStarted.Eagerly, 1.0f)
 
-    val autoDownloadChatIds: StateFlow<Set<Long>> = dataStore.data
-        .map { prefs ->
-            prefs[AUTO_DOWNLOAD_CHAT_IDS]
-                ?.mapNotNull { it.toLongOrNull() }
-                ?.toSet()
-                ?: emptySet()
-        }
-        .stateIn(scope, SharingStarted.Eagerly, emptySet())
-
     suspend fun setHideTextMessages(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[HIDE_TEXT] = enabled }
     }
@@ -65,24 +55,8 @@ class DisplaySettingsStore(
         dataStore.edit { prefs -> prefs[PLAYBACK_SPEED] = speed }
     }
 
-    suspend fun toggleAutoDownloadChat(chatId: Long) {
-        dataStore.edit { prefs ->
-            val current = prefs[AUTO_DOWNLOAD_CHAT_IDS]?.toMutableSet() ?: mutableSetOf()
-            val key = chatId.toString()
-            if (!current.add(key)) {
-                current.remove(key)
-            }
-            prefs[AUTO_DOWNLOAD_CHAT_IDS] = current
-        }
-    }
-
-    suspend fun clearAutoDownloadChats() {
-        dataStore.edit { prefs -> prefs.remove(AUTO_DOWNLOAD_CHAT_IDS) }
-    }
-
     private companion object {
         val HIDE_TEXT = booleanPreferencesKey("hide_text_messages")
         val PLAYBACK_SPEED = floatPreferencesKey("playback_speed")
-        val AUTO_DOWNLOAD_CHAT_IDS = stringSetPreferencesKey("auto_download_chat_ids")
     }
 }
