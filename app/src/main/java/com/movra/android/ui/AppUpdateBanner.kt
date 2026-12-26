@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -193,7 +194,7 @@ internal fun AppUpdateBanner(
                 .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val isCrimsonAccent = state is AppUpdateState.Downloading ||
+            val isEmeraldAccent = state is AppUpdateState.Downloading ||
                 state is AppUpdateState.Ready ||
                 state is AppUpdateState.UpToDate
             Box(
@@ -201,7 +202,7 @@ internal fun AppUpdateBanner(
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(
-                        if (isCrimsonAccent) {
+                        if (isEmeraldAccent) {
                             MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f)
                         } else {
                             Color.White.copy(alpha = 0.06f)
@@ -209,7 +210,7 @@ internal fun AppUpdateBanner(
                     )
                     .border(
                         width = 0.5.dp,
-                        color = if (isCrimsonAccent) {
+                        color = if (isEmeraldAccent) {
                             MaterialTheme.colorScheme.tertiary.copy(alpha = 0.28f)
                         } else {
                             Color.White.copy(alpha = 0.12f)
@@ -226,7 +227,7 @@ internal fun AppUpdateBanner(
                     },
                     contentDescription = null,
                     size = 20.dp,
-                    tint = if (isCrimsonAccent) {
+                    tint = if (isEmeraldAccent) {
                         MaterialTheme.colorScheme.tertiary
                     } else {
                         MaterialTheme.colorScheme.onSurface
@@ -409,7 +410,9 @@ private fun BannerAction(label: String, onClick: () -> Unit) {
         colors = ButtonDefaults.textButtonColors(
             contentColor = MaterialTheme.colorScheme.primary,
         ),
-        modifier = Modifier.heightIn(min = 48.dp),
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .widthIn(min = 48.dp),
     ) {
         Text(text = label, style = MaterialTheme.typography.labelLarge)
     }

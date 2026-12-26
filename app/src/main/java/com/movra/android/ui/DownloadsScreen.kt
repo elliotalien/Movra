@@ -291,6 +291,8 @@ private fun DownloadsTopBar(
                 text = "Downloads",
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             if (count > 0) {
                 val noun = if (count == 1) "file" else "files"
@@ -300,6 +302,8 @@ private fun DownloadsTopBar(
                         fontFeatureSettings = "tnum",
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -507,19 +511,26 @@ private fun ActiveDownloadsBanner(
                     fontFeatureSettings = "tnum",
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            Spacer(modifier = Modifier.width(8.dp))
             TextButton(
                 onClick = onStopAll,
                 shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = MaterialTheme.colorScheme.error,
                 ),
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .widthIn(min = 48.dp),
             ) {
                 Text(
                     text = "Stop all",
                     style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
                 )
             }
         }

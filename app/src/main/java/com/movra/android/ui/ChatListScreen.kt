@@ -277,7 +277,7 @@ internal fun ChatListContent(
 
             if (archivePullEnabled && archivePullFraction > 0.001f) {
                 val pullContentColor by animateColorAsState(
-                    targetValue = if (archiveArmed) Color(0xFFFFD6DA)
+                    targetValue = if (archiveArmed) MaterialTheme.colorScheme.onTertiaryContainer
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
                     label = "archivePullContent",
@@ -507,15 +507,19 @@ private fun ArchivedRow(count: Int, onClick: () -> Unit) {
                 modifier = Modifier
                     .size(44.dp)
                     .clip(tileShape)
-                    .background(Color(0xFF28151B).copy(alpha = 0.85f))
-                    .border(0.75.dp, Color.White.copy(alpha = 0.16f), tileShape),
+                    .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f))
+                    .border(
+                        width = 0.75.dp,
+                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.28f),
+                        shape = tileShape,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 MovraIcon(
                     icon = MovraIcon.Archive,
                     contentDescription = null,
                     size = 20.dp,
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    tint = MaterialTheme.colorScheme.tertiary,
                 )
             }
             Spacer(modifier = Modifier.width(14.dp))

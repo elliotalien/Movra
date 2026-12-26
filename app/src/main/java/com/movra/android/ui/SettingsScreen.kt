@@ -550,7 +550,7 @@ private fun StorageOverview(stats: CacheStats) {
         }
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Segmented horizontal bar across Images (Blood Crimson), Videos (Bone Ivory), Documents (Secondary).
+        // Segmented horizontal bar across Images (Emerald), Videos (Bone Ivory), Documents (Secondary).
         val categorySum = (stats.imageBytes + stats.videoBytes + stats.documentBytes).coerceAtLeast(0L)
         Row(
             modifier = Modifier
