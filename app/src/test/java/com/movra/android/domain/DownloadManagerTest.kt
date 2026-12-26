@@ -341,4 +341,31 @@ class DownloadManagerTest {
         assertEquals(DownloadStatus.CANCELLED, manager.states.value[1]?.status)
         assertTrue(manager.completions.replayCache.none { it.fileId == 1 })
     }
+
+    @Test
+    fun cancelAllCancelsActiveAndQueuedAndClearsPending() = runTest {
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val client = FakeClient(scope)
+        val pending = FakePendingJobs()
+        val manager = DownloadManager(
+            client,
+            MediaStoreSaver(FakeGateway(), UnconfinedTestDispatcher(testScheduler)),
+            scope,
+            pendingStore = pending,
+        )
+
+        manager.enqueue(1L, 101L, 1, "a.mp4", "video/mp4", SaveKind.VIDEO)
+        manager.enqueue(1L, 102L, 2, "b.mp4", "video/mp4", SaveKind.VIDEO)
+        manager.enqueue(1L, 103L, 3, "c.mp4", "video/mp4", SaveKind.VIDEO)
+        testScheduler.advanceUntilIdle()
+        assertTrue(pending.saved.isNotEmpty())
+
+        manager.cancelAll()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(DownloadStatus.CANCELLED, manager.states.value[1]?.status)
+        assertEquals(DownloadStatus.CANCELLED, manager.states.value[2]?.status)
+        assertEquals(DownloadStatus.CANCELLED, manager.states.value[3]?.status)
+        assertTrue(pending.saved.isEmpty())
+    }
 }

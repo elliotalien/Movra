@@ -39,11 +39,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-private val BackdropBase = Color(0xFF080406)
-private val AmbientCrimsonPool = Color(0xFF3D0E1B)
-private val AmbientOxbloodPool = Color(0xFF280912)
-private val SpecularRoseWhite = Color(0xFFFFF2F4)
-private val RimCrimsonTint = Color(0xFFE03C4E)
+private val BackdropBase = Color(0xFF070709)
+private val AmbientCrimsonPool = Color(0xFF1E2028)
+private val AmbientOxbloodPool = Color(0xFF161820)
+private val SpecularRoseWhite = Color(0xFFFFFFFF)
+private val RimCrimsonTint = Color(0xFFFFFFFF)
 
 /**
  * Atmospheric obsidian-oxblood canvas with two ultra-soft radial ambient light
@@ -102,7 +102,7 @@ fun LiquidGlassBackdrop(
 fun LiquidGlassSurface(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(24.dp),
-    tintColor: Color = Color(0xFF1F1116).copy(alpha = 0.62f),
+    tintColor: Color = Color(0xFF18181E).copy(alpha = 0.64f),
     highlightAlpha: Float = 0.18f,
     borderAlpha: Float = 0.24f,
     content: @Composable BoxScope.() -> Unit,
@@ -169,7 +169,7 @@ fun LiquidGlassPill(
     val targetTint = if (selected) {
         Color(0xFF47141E).copy(alpha = 0.82f)
     } else {
-        Color(0xFF1F1116).copy(alpha = 0.60f)
+        Color(0xFF1C1C23).copy(alpha = 0.60f)
     }
     val targetBorderTop = if (selected) {
         Color(0xFFFFD6DA).copy(alpha = 0.44f)
@@ -262,7 +262,7 @@ fun LiquidGlassOrb(
     contentDescription: String,
     modifier: Modifier = Modifier,
     size: Dp = 48.dp,
-    tintColor: Color = Color(0xFF221318).copy(alpha = 0.70f),
+    tintColor: Color = Color(0xFF1E1E25).copy(alpha = 0.78f),
     borderAlpha: Float = 0.26f,
     content: @Composable BoxScope.() -> Unit,
 ) {

@@ -61,6 +61,7 @@ import com.movra.android.ui.components.LiquidGlassOrb
 import com.movra.android.ui.components.LiquidGlassSurface
 import com.movra.android.ui.components.MovraEmptyState
 import com.movra.android.ui.components.MovraIcon
+import com.movra.android.ui.components.MovraSpinner
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -68,7 +69,7 @@ import java.util.Locale
 
 private val DownloadsCardShape = RoundedCornerShape(24.dp)
 private val DownloadsDialogShape = RoundedCornerShape(28.dp)
-private val DownloadsDialogTint = Color(0xFF1A0E12).copy(alpha = 0.88f)
+private val DownloadsDialogTint = Color(0xFF16161C).copy(alpha = 0.90f)
 private val DownloadsGlassDividerColor = Color.White.copy(alpha = 0.08f)
 
 @Composable
@@ -76,6 +77,8 @@ fun DownloadsScreen(
     store: DownloadHistoryStore,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit = {},
+    activeDownloadCount: Int = 0,
+    onCancelAllDownloads: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
@@ -96,6 +99,8 @@ fun DownloadsScreen(
         },
         onOpenSettings = onOpenSettings,
         onClearHistory = { scope.launch { store.clear() } },
+        activeDownloadCount = activeDownloadCount,
+        onCancelAllDownloads = onCancelAllDownloads,
         modifier = modifier,
     )
 }
@@ -107,6 +112,8 @@ internal fun DownloadsContent(
     onOpenRecord: (DownloadRecord) -> Unit,
     onOpenSettings: () -> Unit = {},
     onClearHistory: () -> Unit = {},
+    activeDownloadCount: Int = 0,
+    onCancelAllDownloads: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showClearConfirm by remember { mutableStateOf(false) }
@@ -179,81 +186,75 @@ internal fun DownloadsContent(
     }
 
     LiquidGlassBackdrop(modifier = modifier.fillMaxSize()) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxHeight()
                 .widthIn(max = 720.dp)
-                .align(Alignment.TopCenter),
+                .align(Alignment.TopCenter)
+                .statusBarsPadding(),
         ) {
+            DownloadsTopBar(
+                count = records.size,
+                onBack = onBack,
+                onOpenSettings = onOpenSettings,
+                onClearHistory = { showClearConfirm = true },
+            )
+            HorizontalDivider(
+                thickness = Dp.Hairline,
+                color = DownloadsGlassDividerColor,
+                modifier = Modifier.alpha(dividerAlpha),
+            )
+
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .navigationBarsPadding(),
             ) {
-                if (records.isEmpty()) {
+                if (records.isEmpty() && activeDownloadCount == 0) {
                     MovraEmptyState(
                         icon = MovraIcon.Download,
                         title = "Nothing saved yet",
                         body = "Download a photo, video, or file from any chat. Saved items appear here.",
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(top = 64.dp),
+                        modifier = Modifier.align(Alignment.Center),
                     )
                 } else {
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 76.dp, bottom = 28.dp),
+                        contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
                     ) {
-                        item(key = "downloads-card") {
-                            LiquidGlassSurface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp),
-                                shape = DownloadsCardShape,
-                            ) {
-                                Column {
-                                    records.forEachIndexed { index, record ->
-                                        DownloadRow(
-                                            record = record,
-                                            isLast = index == records.lastIndex,
-                                            onClick = { onOpenRecord(record) },
-                                        )
+                        if (activeDownloadCount > 0) {
+                            item(key = "active-downloads-banner") {
+                                ActiveDownloadsBanner(
+                                    count = activeDownloadCount,
+                                    onStopAll = onCancelAllDownloads,
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
+                        }
+                        if (records.isNotEmpty()) {
+                            item(key = "downloads-card") {
+                                LiquidGlassSurface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp),
+                                    shape = DownloadsCardShape,
+                                ) {
+                                    Column {
+                                        records.forEachIndexed { index, record ->
+                                            DownloadRow(
+                                                record = record,
+                                                isLast = index == records.lastIndex,
+                                                onClick = { onOpenRecord(record) },
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
-
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.88f * dividerAlpha),
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.56f * dividerAlpha),
-                                Color.Transparent,
-                            ),
-                        ),
-                    )
-                    .statusBarsPadding(),
-            ) {
-                DownloadsTopBar(
-                    count = records.size,
-                    onBack = onBack,
-                    onOpenSettings = onOpenSettings,
-                    onClearHistory = { showClearConfirm = true },
-                )
-                HorizontalDivider(
-                    thickness = Dp.Hairline,
-                    color = DownloadsGlassDividerColor,
-                    modifier = Modifier.alpha(dividerAlpha),
-                )
             }
         }
     }
@@ -475,3 +476,52 @@ private fun mimeFromName(name: String): String {
 
 private fun formatDate(epochMs: Long): String =
     SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(epochMs))
+
+@Composable
+private fun ActiveDownloadsBanner(
+    count: Int,
+    onStopAll: () -> Unit,
+) {
+    val noun = if (count == 1) "download" else "downloads"
+    LiquidGlassSurface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MovraSpinner(
+                color = MaterialTheme.colorScheme.tertiary,
+                size = 18.dp,
+                strokeWidth = 2.dp,
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = "$count active $noun",
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                onClick = onStopAll,
+                shape = CircleShape,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(
+                    text = "Stop all",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+    }
+}

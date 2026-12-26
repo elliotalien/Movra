@@ -71,7 +71,7 @@ import com.movra.android.ui.components.MovraIcon
 
 private val SettingsCardShape = RoundedCornerShape(24.dp)
 private val SettingsDialogShape = RoundedCornerShape(28.dp)
-private val SettingsDialogTint = Color(0xFF1A0E12).copy(alpha = 0.88f)
+private val SettingsDialogTint = Color(0xFF16161C).copy(alpha = 0.90f)
 private val GlassInsetDividerColor = Color.White.copy(alpha = 0.08f)
 
 @Composable
@@ -231,19 +231,27 @@ fun SettingsScreen(
     }
 
     LiquidGlassBackdrop(modifier = modifier.fillMaxSize()) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxHeight()
                 .widthIn(max = 720.dp)
-                .align(Alignment.TopCenter),
+                .align(Alignment.TopCenter)
+                .statusBarsPadding(),
         ) {
+            SettingsTopBar(onBack = onBack)
+            HorizontalDivider(
+                thickness = Dp.Hairline,
+                color = GlassInsetDividerColor,
+                modifier = Modifier.alpha(dividerAlpha),
+            )
+
             LazyColumn(
                 state = listState,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .navigationBarsPadding(),
-                contentPadding = PaddingValues(top = 68.dp, bottom = 32.dp),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp),
             ) {
                 item(key = "section-about") {
                     SectionLabel("About")
@@ -396,29 +404,6 @@ fun SettingsScreen(
                         )
                     }
                 }
-            }
-
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.88f * dividerAlpha),
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.56f * dividerAlpha),
-                                Color.Transparent,
-                            ),
-                        ),
-                    )
-                    .statusBarsPadding(),
-            ) {
-                SettingsTopBar(onBack = onBack)
-                HorizontalDivider(
-                    thickness = Dp.Hairline,
-                    color = GlassInsetDividerColor,
-                    modifier = Modifier.alpha(dividerAlpha),
-                )
             }
         }
     }
@@ -953,7 +938,7 @@ private fun MovraAboutRow(versionName: String) {
                 .clip(RoundedCornerShape(12.dp))
                 .background(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFF1D0E12), Color(0xFF0B0708)),
+                        colors = listOf(Color(0xFF18181E), Color(0xFF070709)),
                     ),
                 )
                 .border(

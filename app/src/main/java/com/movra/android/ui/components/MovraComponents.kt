@@ -173,7 +173,7 @@ fun MovraEmptyState(
         LiquidGlassSurface(
             modifier = Modifier.size(72.dp),
             shape = CircleShape,
-            tintColor = Color(0xFF221318).copy(alpha = 0.68f),
+            tintColor = Color(0xFF1E1E25).copy(alpha = 0.72f),
             highlightAlpha = 0.22f,
             borderAlpha = 0.28f,
         ) {

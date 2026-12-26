@@ -266,7 +266,7 @@ internal fun ChatTopBar(
         targetValue = if (elevated) {
             Color(0xFF231319).copy(alpha = 0.78f)
         } else {
-            Color(0xFF1F1116).copy(alpha = 0.60f)
+            Color(0xFF18181E).copy(alpha = 0.60f)
         },
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "chatTopBarCapsuleTint",
@@ -389,6 +389,7 @@ private fun ScrollToBottomDisc(
         onClick = onClick,
         contentDescription = "Scroll to bottom",
         size = 48.dp,
+        tintColor = Color(0xFF1C1C23).copy(alpha = 0.86f),
         modifier = modifier,
     ) {
         MovraIcon(
@@ -414,7 +415,7 @@ private fun ChatSkeleton() {
         label = "chatSkeletonAlpha",
     )
     val plateShape = RoundedCornerShape(18.dp)
-    val plateTint = Color(0xFF1F1116).copy(alpha = 0.56f)
+    val plateTint = Color(0xFF18181E).copy(alpha = 0.56f)
     val plateRim = Color.White.copy(alpha = 0.12f)
     Column(
         modifier = Modifier

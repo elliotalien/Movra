@@ -45,6 +45,7 @@ import com.movra.android.domain.ChatListViewModel
 import com.movra.android.domain.ChatViewModel
 import com.movra.android.domain.DownloadManager
 import com.movra.android.domain.DownloadNotifier
+import com.movra.android.domain.DownloadStatus
 import com.movra.android.domain.MediaCache
 import com.movra.android.domain.MediaRuntime
 import com.movra.android.domain.MediaStoreSaver
@@ -246,14 +247,24 @@ class MainActivity : ComponentActivity() {
                             label = "movraScreen",
                         ) { target ->
                             when (target) {
-                                MovraScreen.Downloads -> DownloadsScreen(
-                                    store = historyStore,
-                                    onBack = { showDownloads = false },
-                                    onOpenSettings = {
-                                        showDownloads = false
-                                        showSettings = true
-                                    },
-                                )
+                                MovraScreen.Downloads -> {
+                                    val downloadStates by downloadManager.states.collectAsState()
+                                    val activeDownloadCount = remember(downloadStates) {
+                                        downloadStates.values.count {
+                                            it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.DOWNLOADING
+                                        }
+                                    }
+                                    DownloadsScreen(
+                                        store = historyStore,
+                                        onBack = { showDownloads = false },
+                                        onOpenSettings = {
+                                            showDownloads = false
+                                            showSettings = true
+                                        },
+                                        activeDownloadCount = activeDownloadCount,
+                                        onCancelAllDownloads = { downloadManager.cancelAll() },
+                                    )
+                                }
                                 MovraScreen.Settings -> SettingsScreen(
                                     updateState = updateState,
                                     onCheckUpdate = { updateViewModel.check(force = true) },

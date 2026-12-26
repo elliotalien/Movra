@@ -56,13 +56,13 @@ fun MovraFloatingButton(
         label = "floatingButtonScale",
     )
     val iconTint = MaterialTheme.colorScheme.onSurface
-    val glassTint = Color(0xFF221318).copy(alpha = 0.72f)
+    val glassTint = Color(0xFF1C1C23).copy(alpha = 0.84f)
     val rimBrush = Brush.linearGradient(
         colors = listOf(
-            Color(0xFFFFF2F4).copy(alpha = 0.34f),
-            Color.White.copy(alpha = 0.12f),
-            Color.White.copy(alpha = 0.04f),
-            Color(0xFFE03C4E).copy(alpha = 0.18f),
+            Color.White.copy(alpha = 0.34f),
+            Color.White.copy(alpha = 0.14f),
+            Color.White.copy(alpha = 0.05f),
+            Color.White.copy(alpha = 0.14f),
         ),
     )
 

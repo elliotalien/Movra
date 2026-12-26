@@ -675,12 +675,12 @@ private fun ChatRow(chat: ChatListItem, onClick: () -> Unit) {
 }
 
 private val DarkAvatarTones = listOf(
-    Color(0xFF26161A), // dark oxblood
-    Color(0xFF2E171D), // deep crimson
-    Color(0xFF251A1C), // warm charcoal
-    Color(0xFF2C181B), // dried rose
-    Color(0xFF221518), // obsidian wine
-    Color(0xFF2A191E), // muted garnet
+    Color(0xFF1E1E24), // deep obsidian
+    Color(0xFF22242C), // cool graphite
+    Color(0xFF202226), // slate charcoal
+    Color(0xFF1D2126), // dark steel
+    Color(0xFF24242B), // muted zinc
+    Color(0xFF1C1E24), // midnight gray
 )
 
 private fun editorialAvatarFill(chatId: Long, @Suppress("UNUSED_PARAMETER") isDark: Boolean): Color {

@@ -211,7 +211,7 @@ fun AuthScreen(viewModel: AuthViewModel) {
                                     Spacer(modifier = Modifier.height(16.dp))
                                     Surface(
                                         shape = RoundedCornerShape(14.dp),
-                                        color = Color(0xFF1F1116).copy(alpha = 0.55f),
+                                        color = Color(0xFF18181E).copy(alpha = 0.55f),
                                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         border = BorderStroke(Dp.Hairline, Color.White.copy(alpha = 0.12f)),
                                     ) {
@@ -360,7 +360,7 @@ fun AuthScreen(viewModel: AuthViewModel) {
                                     Spacer(modifier = Modifier.height(20.dp))
                                     Surface(
                                         shape = RoundedCornerShape(16.dp),
-                                        color = Color(0xFF1F1116).copy(alpha = 0.55f),
+                                        color = Color(0xFF18181E).copy(alpha = 0.55f),
                                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         border = BorderStroke(Dp.Hairline, Color.White.copy(alpha = 0.14f)),
                                     ) {
@@ -522,9 +522,9 @@ private fun AuthField(
             unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
             disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
             cursorColor = MaterialTheme.colorScheme.tertiary,
-            focusedContainerColor = Color(0xFF1F1116).copy(alpha = 0.55f),
-            unfocusedContainerColor = Color(0xFF1F1116).copy(alpha = 0.55f),
-            disabledContainerColor = Color(0xFF1F1116).copy(alpha = 0.35f),
+            focusedContainerColor = Color(0xFF18181E).copy(alpha = 0.55f),
+            unfocusedContainerColor = Color(0xFF18181E).copy(alpha = 0.55f),
+            disabledContainerColor = Color(0xFF18181E).copy(alpha = 0.35f),
         ),
         modifier = modifier.fillMaxWidth(),
     )

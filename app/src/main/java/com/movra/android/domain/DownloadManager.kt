@@ -95,6 +95,7 @@ class DownloadManager(
     private val jobs = mutableMapOf<Int, Job>()
     private val finishing = mutableSetOf<Int>()
     private val finishJobs = mutableMapOf<Int, CoroutineJob>()
+    private var restoreJob: CoroutineJob? = null
     private val generations = mutableMapOf<Int, Int>()
     private val active = mutableSetOf<Int>()
     private val queue = ArrayDeque<Int>()
@@ -122,7 +123,8 @@ class DownloadManager(
      */
     fun restorePending() {
         val store = pendingStore ?: return
-        scope.launch {
+        restoreJob?.cancel()
+        restoreJob = scope.launch {
             store.load().forEach { saved ->
                 val fileId = try {
                     currentFileId(saved.chatId, saved.messageId)
@@ -230,6 +232,42 @@ class DownloadManager(
         setState(state.copy(status = DownloadStatus.CANCELLED, error = null))
         persistPending()
         pump()
+    }
+
+    /** Stops every queued, in-flight, and pending-restore download immediately. */
+    fun cancelAll() {
+        restoreJob?.cancel()
+        restoreJob = null
+        val targetIds = buildSet {
+            addAll(active)
+            addAll(queue)
+            _states.value.forEach { (fileId, state) ->
+                if (state.status == DownloadStatus.QUEUED || state.status == DownloadStatus.DOWNLOADING) {
+                    add(fileId)
+                }
+            }
+        }
+        queue.clear()
+        active.clear()
+        targetIds.forEach { fileId ->
+            generations[fileId] = generation(fileId) + 1
+            finishJobs[fileId]?.cancel()
+            scope.launch {
+                try {
+                    client.send<TdApi.Ok>(TdApi.CancelDownloadFile(fileId, false))
+                } catch (e: TdException) {
+                    // Best-effort cancel; local state settled below.
+                }
+            }
+            val current = _states.value[fileId]
+            if (current != null && current.status != DownloadStatus.DONE) {
+                setState(current.copy(status = DownloadStatus.CANCELLED, error = null))
+            }
+        }
+        val store = pendingStore
+        if (store != null) {
+            scope.launch { store.saveAll(emptyList()) }
+        }
     }
 
     fun resume(fileId: Int) {
