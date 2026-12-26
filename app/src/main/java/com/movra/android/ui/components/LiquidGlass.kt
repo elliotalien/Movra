@@ -26,9 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -39,16 +36,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-private val BackdropBase = Color(0xFF070709)
-private val AmbientTopPool = Color(0xFF1E2028)
-private val AmbientBottomPool = Color(0xFF161820)
-private val SpecularWhite = Color(0xFFFFFFFF)
-private val RimNeutralTint = Color(0xFFFFFFFF)
+private val LightsOutBlack = Color(0xFF000000)
+private val LightsOutSurface = Color(0xFF16181C)
+private val LightsOutPill = Color(0xFF202327)
+private val LightsOutDivider = Color(0xFF2F3336)
+private val XBlue = Color(0xFF1D9BF0)
+private val XBlueContainer = Color(0xFF0C2B42)
 
 /**
- * Atmospheric obsidian canvas with two ultra-soft radial ambient light
- * pools so translucent Liquid Glass surfaces have subtle cool luminance to
- * refract across the screen.
+ * Pure OLED black canvas matching X.com's Lights Out mode.
  */
 @Composable
 fun LiquidGlassBackdrop(
@@ -56,95 +52,45 @@ fun LiquidGlassBackdrop(
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
-        modifier = modifier
-            .background(BackdropBase)
-            .drawBehind {
-                val topEndRadius = size.maxDimension * 0.72f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            AmbientTopPool.copy(alpha = 0.28f),
-                            AmbientTopPool.copy(alpha = 0.10f),
-                            Color.Transparent,
-                        ),
-                        center = Offset(size.width * 0.92f, size.height * 0.08f),
-                        radius = topEndRadius,
-                    ),
-                    radius = topEndRadius,
-                    center = Offset(size.width * 0.92f, size.height * 0.08f),
-                )
-
-                val bottomStartRadius = size.maxDimension * 0.68f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            AmbientBottomPool.copy(alpha = 0.22f),
-                            AmbientBottomPool.copy(alpha = 0.08f),
-                            Color.Transparent,
-                        ),
-                        center = Offset(size.width * 0.10f, size.height * 0.90f),
-                        radius = bottomStartRadius,
-                    ),
-                    radius = bottomStartRadius,
-                    center = Offset(size.width * 0.10f, size.height * 0.90f),
-                )
-            },
+        modifier = modifier.background(LightsOutBlack),
         content = content,
     )
 }
 
 /**
- * Layered translucent Liquid Glass surface with a tinted base fill, vertical
- * top-sheen specular highlight across the upper 42%, and a directional 0.85dp
- * gradient rim border catching light from the top-left edge.
+ * Flat Lights Out elevated surface with a crisp 0.5dp hairline divider border.
+ * Keeps existing signature parameters for backwards compatibility; specular
+ * sheen is intentionally omitted in X.com's flat aesthetic.
  */
 @Composable
 fun LiquidGlassSurface(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(24.dp),
-    tintColor: Color = Color(0xFF18181E).copy(alpha = 0.64f),
-    highlightAlpha: Float = 0.18f,
-    borderAlpha: Float = 0.24f,
+    tintColor: Color = LightsOutSurface,
+    @Suppress("UNUSED_PARAMETER") highlightAlpha: Float = 0f,
+    borderAlpha: Float = 1f,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val rimBrush = Brush.linearGradient(
-        colors = listOf(
-            SpecularWhite.copy(alpha = borderAlpha),
-            Color.White.copy(alpha = borderAlpha * 0.42f),
-            Color.White.copy(alpha = borderAlpha * 0.12f),
-            RimNeutralTint.copy(alpha = borderAlpha * 0.28f),
-        ),
-    )
+    val borderModifier = if (borderAlpha > 0f) {
+        Modifier.border(width = 0.5.dp, color = LightsOutDivider, shape = shape)
+    } else {
+        Modifier
+    }
 
     Box(
         modifier = modifier
             .clip(shape)
             .background(tintColor, shape)
-            .drawBehind {
-                val sheenHeight = size.height * 0.42f
-                if (sheenHeight > 0f && highlightAlpha > 0f) {
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = highlightAlpha),
-                                Color.White.copy(alpha = highlightAlpha * 0.28f),
-                                Color.Transparent,
-                            ),
-                            startY = 0f,
-                            endY = sheenHeight,
-                        ),
-                        size = size.copy(height = sheenHeight),
-                    )
-                }
-            }
-            .border(width = 0.85.dp, brush = rimBrush, shape = shape),
+            .then(borderModifier),
         content = content,
     )
 }
 
 /**
- * Capsule (CircleShape) Liquid Glass pill with luminous specular rim,
- * emerald/obsidian selected state, and tactile spring press scale when clickable.
+ * Flat capsule (CircleShape) pill.
+ * Unselected: #202327 fill with 0.5dp #2F3336 hairline border.
+ * Selected: #0C2B42 fill with 1dp #1D9BF0 border for high contrast with both
+ * onTertiaryContainer (#8ED0F9) and onBackground (#E7E9EA).
  */
 @Composable
 fun LiquidGlassPill(
@@ -166,45 +112,19 @@ fun LiquidGlassPill(
         label = "liquidGlassPillScale",
     )
 
-    val targetTint = if (selected) {
-        Color(0xFF132E1C).copy(alpha = 0.86f)
-    } else {
-        Color(0xFF1C1C23).copy(alpha = 0.60f)
-    }
-    val targetBorderTop = if (selected) {
-        Color(0xFF30D158).copy(alpha = 0.48f)
-    } else {
-        SpecularWhite.copy(alpha = 0.26f)
-    }
-    val targetBorderBottom = if (selected) {
-        Color(0xFF30D158).copy(alpha = 0.24f)
-    } else {
-        RimNeutralTint.copy(alpha = 0.14f)
-    }
-    val highlightAlpha = if (selected) 0.22f else 0.16f
+    val targetTint = if (selected) XBlueContainer else LightsOutPill
+    val targetBorderColor = if (selected) XBlue else LightsOutDivider
+    val borderWidth = if (selected) 1.dp else 0.5.dp
 
     val tint by animateColorAsState(
         targetValue = targetTint,
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "liquidGlassPillTint",
     )
-    val borderTop by animateColorAsState(
-        targetValue = targetBorderTop,
+    val borderColor by animateColorAsState(
+        targetValue = targetBorderColor,
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "liquidGlassPillBorderTop",
-    )
-    val borderBottom by animateColorAsState(
-        targetValue = targetBorderBottom,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-        label = "liquidGlassPillBorderBottom",
-    )
-
-    val rimBrush = Brush.linearGradient(
-        colors = listOf(
-            borderTop,
-            Color.White.copy(alpha = if (selected) 0.18f else 0.10f),
-            borderBottom,
-        ),
+        label = "liquidGlassPillBorder",
     )
 
     val interactiveModifier = if (onClick != null) {
@@ -228,23 +148,7 @@ fun LiquidGlassPill(
             }
             .clip(CircleShape)
             .background(tint, CircleShape)
-            .drawBehind {
-                val sheenHeight = size.height * 0.46f
-                if (sheenHeight > 0f) {
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = highlightAlpha),
-                                Color.Transparent,
-                            ),
-                            startY = 0f,
-                            endY = sheenHeight,
-                        ),
-                        size = size.copy(height = sheenHeight),
-                    )
-                }
-            }
-            .border(width = 0.85.dp, brush = rimBrush, shape = CircleShape)
+            .border(width = borderWidth, color = borderColor, shape = CircleShape)
             .then(interactiveModifier),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -253,8 +157,8 @@ fun LiquidGlassPill(
 }
 
 /**
- * Circular floating Liquid Glass button with a top specular crescent highlight,
- * directional gradient rim, spring press scale, and CLOCK_TICK haptic feedback.
+ * Clean flat circular button with a crisp 0.75dp #2F3336 border,
+ * spring press scale, and CLOCK_TICK haptic feedback.
  */
 @Composable
 fun LiquidGlassOrb(
@@ -262,8 +166,8 @@ fun LiquidGlassOrb(
     contentDescription: String,
     modifier: Modifier = Modifier,
     size: Dp = 48.dp,
-    tintColor: Color = Color(0xFF1E1E25).copy(alpha = 0.78f),
-    borderAlpha: Float = 0.26f,
+    tintColor: Color = LightsOutSurface,
+    borderAlpha: Float = 1f,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -279,14 +183,11 @@ fun LiquidGlassOrb(
         label = "liquidGlassOrbScale",
     )
 
-    val rimBrush = Brush.linearGradient(
-        colors = listOf(
-            SpecularWhite.copy(alpha = borderAlpha),
-            Color.White.copy(alpha = borderAlpha * 0.36f),
-            Color.White.copy(alpha = borderAlpha * 0.10f),
-            RimNeutralTint.copy(alpha = borderAlpha * 0.24f),
-        ),
-    )
+    val borderModifier = if (borderAlpha > 0f) {
+        Modifier.border(width = 0.75.dp, color = LightsOutDivider, shape = CircleShape)
+    } else {
+        Modifier
+    }
 
     Box(
         modifier = modifier
@@ -297,26 +198,7 @@ fun LiquidGlassOrb(
             }
             .clip(CircleShape)
             .background(tintColor, CircleShape)
-            .drawBehind {
-                val sheenHeight = this.size.height * 0.44f
-                drawOval(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.22f),
-                            Color.White.copy(alpha = 0.05f),
-                            Color.Transparent,
-                        ),
-                        startY = 0f,
-                        endY = sheenHeight,
-                    ),
-                    topLeft = Offset(this.size.width * 0.12f, this.size.height * 0.03f),
-                    size = this.size.copy(
-                        width = this.size.width * 0.76f,
-                        height = sheenHeight,
-                    ),
-                )
-            }
-            .border(width = 0.85.dp, brush = rimBrush, shape = CircleShape)
+            .then(borderModifier)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

@@ -5,25 +5,19 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
@@ -32,10 +26,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
+private val XBlueFab = Color(0xFF1D9BF0)
+
 /**
- * Floating iOS 26 Liquid Glass orb action control: a 56dp translucent glass
- * disc inside a 64dp touch target, with a soft offset shadow, directional
- * specular top catchlight and rim, and tactile spring press physics.
+ * X.com solid X Blue (#1D9BF0) floating action button: a 56dp CircleShape
+ * inside a 64dp touch target, pure white icon, subtle 4dp shadow, spring press
+ * physics, and CLOCK_TICK haptic feedback.
  */
 @Composable
 fun MovraFloatingButton(
@@ -54,16 +50,6 @@ fun MovraFloatingButton(
             stiffness = Spring.StiffnessMedium,
         ),
         label = "floatingButtonScale",
-    )
-    val iconTint = MaterialTheme.colorScheme.onSurface
-    val glassTint = Color(0xFF1C1C23).copy(alpha = 0.84f)
-    val rimBrush = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = 0.34f),
-            Color.White.copy(alpha = 0.14f),
-            Color.White.copy(alpha = 0.05f),
-            Color.White.copy(alpha = 0.14f),
-        ),
     )
 
     Box(
@@ -90,36 +76,19 @@ fun MovraFloatingButton(
             modifier = Modifier
                 .size(56.dp)
                 .shadow(
-                    elevation = 10.dp,
+                    elevation = 4.dp,
                     shape = CircleShape,
-                    ambientColor = Color.Black.copy(alpha = 0.42f),
-                    spotColor = Color.Black.copy(alpha = 0.56f),
+                    ambientColor = Color.Black.copy(alpha = 0.40f),
+                    spotColor = Color.Black.copy(alpha = 0.50f),
                 )
                 .clip(CircleShape)
-                .background(glassTint, CircleShape)
-                .drawBehind {
-                    val sheenHeight = size.height * 0.44f
-                    drawOval(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.24f),
-                                Color.White.copy(alpha = 0.05f),
-                                Color.Transparent,
-                            ),
-                            startY = 0f,
-                            endY = sheenHeight,
-                        ),
-                        topLeft = Offset(size.width * 0.12f, size.height * 0.03f),
-                        size = Size(size.width * 0.76f, sheenHeight),
-                    )
-                }
-                .border(width = 0.85.dp, brush = rimBrush, shape = CircleShape),
+                .background(XBlueFab, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             MovraIcon(
                 icon = icon,
                 contentDescription = null,
-                tint = iconTint,
+                tint = Color.White,
                 size = 22.dp,
             )
         }

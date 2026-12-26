@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Primary app theme: pure obsidian from the very first frame, including
-         the starting window before Compose draws. -->
+    <!-- Primary app theme: pure OLED black ("Lights Out") from the very first frame,
+         including the starting window before Compose draws. -->
     <style name="Theme.Movra" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#070709</item>
-        <item name="android:colorBackground">#070709</item>
-        <item name="android:statusBarColor">#070709</item>
-        <item name="android:navigationBarColor">#070709</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:colorBackground">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>

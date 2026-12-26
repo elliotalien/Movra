@@ -1,36 +1,37 @@
 ---
 name: MOVRA for Android
-description: Obsidian Dark × Liquid Glass — a neutral deep-charcoal atmospheric instrument with luminous translucent glass controls and an emerald accent.
+description: X.com Lights Out — crisp, razor-clean pure OLED black minimalism with hairline dividers, high-contrast white capsules, and X Blue interactive accents.
 colors:
-  background: "#070709"
-  surface: "#121216"
-  surface-container-lowest: "#050507"
-  surface-container-low: "#101014"
-  surface-container: "#16161B"
-  surface-container-high: "#1E1E24"
-  surface-container-highest: "#26262E"
-  primary: "#F5F5F7"
-  on-primary: "#0C0C0F"
-  primary-container: "#23232A"
-  on-primary-container: "#F7F7FA"
-  secondary: "#C4C4CC"
-  on-secondary: "#16161B"
-  secondary-container: "#222229"
-  on-secondary-container: "#EAEAF0"
-  tertiary: "#30D158"
-  on-tertiary: "#04220D"
-  tertiary-container: "#132E1C"
-  on-tertiary-container: "#B8F5C8"
-  on-surface: "#F5F5F7"
-  on-surface-variant: "#9E9EA8"
-  outline: "#3A3A44"
-  outline-variant: "#26262E"
-  error: "#FF453A"
-  on-error: "#5C0A08"
-  error-container: "#3A1514"
-  on-error-container: "#FFDAD8"
-  ambient-top-pool: "#1E2028"
-  ambient-bottom-pool: "#161820"
+  background: "#000000"
+  surface: "#16181C"
+  surface-variant: "#202327"
+  surface-container-lowest: "#000000"
+  surface-container-low: "#0F1114"
+  surface-container: "#16181C"
+  surface-container-high: "#1D1F23"
+  surface-container-highest: "#202327"
+  primary: "#EFF3F4"
+  on-primary: "#0F1419"
+  primary-container: "#202327"
+  on-primary-container: "#E7E9EA"
+  secondary: "#71767B"
+  on-secondary: "#000000"
+  secondary-container: "#202327"
+  on-secondary-container: "#E7E9EA"
+  tertiary: "#1D9BF0"
+  on-tertiary: "#FFFFFF"
+  tertiary-container: "#0C2B42"
+  on-tertiary-container: "#8ED0F9"
+  on-background: "#E7E9EA"
+  on-surface: "#E7E9EA"
+  on-surface-variant: "#71767B"
+  outline: "#3E4144"
+  outline-variant: "#2F3336"
+  error: "#F4212E"
+  on-error: "#FFFFFF"
+  error-container: "#330C10"
+  on-error-container: "#FFB3B8"
+  success: "#00BA7C"
 typography:
   headline-large:
     fontFamily: "Roboto, sans-serif"
@@ -122,34 +123,39 @@ components:
     rounded: "{rounded.full}"
     height: "52px"
   glass-surface:
-    backgroundColor: "#18181EA3"
-    border: "0.85dp directional gradient rim"
+    backgroundColor: "{colors.surface}"
+    border: "0.5dp #2F3336"
     rounded: "24px"
   glass-pill:
-    backgroundColor: "#1C1C2399"
-    selectedBackgroundColor: "#132E1CDB"
+    backgroundColor: "{colors.surface-variant}"
+    selectedBackgroundColor: "{colors.tertiary-container}"
+    selectedBorder: "1dp #1D9BF0"
     rounded: "{rounded.full}"
   glass-orb:
-    backgroundColor: "#1E1E25C7"
+    backgroundColor: "{colors.surface}"
+    border: "0.75dp #2F3336"
     rounded: "{rounded.full}"
     size: "48px"
   download-button-idle:
-    backgroundColor: "#18181EA8"
+    backgroundColor: "#000000AD"
+    border: "1dp #FFFFFF38"
     textColor: "#FFFFFF"
     rounded: "{rounded.full}"
     size: "48px"
   download-button-done:
-    backgroundColor: "#132E1CCC"
-    textColor: "{colors.tertiary}"
+    backgroundColor: "#00BA7C2E"
+    border: "1dp #00BA7C"
+    textColor: "{colors.success}"
     rounded: "{rounded.full}"
     size: "48px"
   download-button-failed:
-    backgroundColor: "#3A1514C7"
+    backgroundColor: "{colors.error-container}"
     textColor: "{colors.error}"
     rounded: "{rounded.full}"
     size: "48px"
   floating-button:
-    backgroundColor: "#1E1E25D1"
+    backgroundColor: "{colors.tertiary}"
+    iconColor: "#FFFFFF"
     rounded: "{rounded.full}"
     discSize: "56px"
     touchTarget: "64px"
@@ -159,39 +165,39 @@ components:
 
 ## Overview
 
-**Creative North Star: "Obsidian Dark × Liquid Glass"**
+**Creative North Star: "X.com Lights Out"**
 
-MOVRA blends the optical clarity and tactile floating geometry of Liquid Glass with a neutral deep-charcoal Obsidian Dark theme. The canvas is an always-dark atmospheric void (`#070709`) lifted by ultra-soft radial slate light pools (`#1E2028`, `#161820`), giving translucent glass surfaces subtle cool luminance to refract. Controls float as crisp capsules and circular orbs with specular top-edge catchlights, directional `0.85dp` gradient rims, spring press physics, and `CLOCK_TICK` haptics.
+MOVRA uses X.com's razor-clean Lights Out OLED dark aesthetic. The canvas is pure `#000000` black with zero ambient radial pools and zero glossy sheen gradients. Structure comes strictly from flat elevated cards (`#16181C`), raised input/pill fills (`#202327`), and crisp hairline borders (`#2F3336`). Primary actions stand out as solid high-contrast white capsules (`#EFF3F4` fill with `#0F1419` bold label text), while interactive accents and the floating action button use X Blue (`#1D9BF0`).
 
 **Key Characteristics:**
-- Always-dark neutral obsidian palette (`#070709` base, `#121216`–`#26262E` surfaces).
-- High-contrast white-silver typography (`#F5F5F7`, `>= 4.5:1` contrast).
-- One luminous emerald accent (`#30D158`) with a deep emerald container (`#132E1C`) reserved for active states, download progress, completion checks, and subtle rim glints.
-- Pure Jetpack Compose Liquid Glass primitives (API 29+, zero third-party dependencies).
-- Capsule (`CircleShape`) and squircle geometry (`20–28dp`).
-- Specular top-edge sheen + directional gradient rims (`0.85dp`) rather than flat borders.
-- Spring press scaling (`0.93f–0.96f`, `DampingRatioNoBouncy`, `StiffnessMedium`) + `CLOCK_TICK` haptic feedback.
+- Pure OLED black canvas (`#000000`), always dark (`isAppearanceLightStatusBars = false`, `isAppearanceLightNavigationBars = false`).
+- Flat elevated surfaces (`#16181C`) and raised pills/inputs (`#202327`) separated by crisp `0.5dp–1dp` `#2F3336` hairlines.
+- Zero ambient gradients, zero specular sheen overlays, zero glossy rims.
+- High-contrast `#E7E9EA` primary text and `#71767B` muted secondary text & icons.
+- X Blue (`#1D9BF0`) brand/interactive accent with `#0C2B42` container and `#8ED0F9` text.
+- Semantic status colors: Success `#00BA7C`, Error `#F4212E` (`#330C10` container, `#FFB3B8` text).
+- Tactile spring press scaling (`0.93f–0.96f`, `DampingRatioNoBouncy`, `StiffnessMedium`) + `CLOCK_TICK` haptic feedback.
 
 ## Colors
 
 ### Primary & Text
-- **White Silver (`#F5F5F7`)**: Primary buttons, primary text, active titles, key icons.
-- **On Primary (`#0C0C0F`)**: Text and glyphs inside white-silver capsule buttons.
-- **Secondary (`#C4C4CC`)** & **Muted Text (`#9E9EA8`)**: Supporting copy, previews, timestamps, inactive icons.
+- **Primary Button (`#EFF3F4`)**: Solid capsule primary buttons with **On Primary (`#0F1419`)** bold label text.
+- **High-Emphasis Text (`#E7E9EA`)**: Titles, active text, primary icons.
+- **Muted / Secondary (`#71767B`)**: Supporting copy, previews, timestamps, inactive icons.
 
-### Tertiary (Emerald)
-- **Emerald (`#30D158`)**: Download progress arcs, completed download check, active pill glints, focused states.
-- **Emerald Container (`#132E1C`)**: Completed download glass tint and selected pill base.
-- **On Tertiary Container (`#B8F5C8`)**: High-contrast mint-white text over emerald-tinted glass.
+### Tertiary (X Blue)
+- **X Blue (`#1D9BF0`)**: Floating action button, download progress arc, selected pill border, interactive accents.
+- **Tertiary Container (`#0C2B42`)**: Selected pill background fill.
+- **On Tertiary Container (`#8ED0F9`)**: High-contrast text inside selected pills and X Blue containers.
 
-### Obsidian Surfaces
-- **Background (`#070709`)**: Deep atmospheric canvas, also applied to the cold-launch window in `Theme.Movra` so startup begins pure obsidian with zero flash.
-- **Surface (`#121216`)** & container ramp: `Lowest #050507` → `Low #101014` → `Default #16161B` → `High #1E1E24` → `Highest #26262E`.
-- **Ambient Light Pools**: Top-end `#1E2028` @ `28%` alpha; bottom-start `#161820` @ `22%` alpha.
-- **Outline (`#3A3A44`)** / **Outline Variant (`#26262E`)**: Structural hairlines where glass rims aren't used.
+### Lights Out Surfaces
+- **Background (`#000000`)**: Pure OLED black canvas, also applied to the cold-launch window in `Theme.Movra`.
+- **Surface (`#16181C`)** & container ramp: `Lowest #000000` → `Low #0F1114` → `Default #16181C` → `High #1D1F23` → `Highest #202327`.
+- **Outline (`#3E4144`)** / **Outline Variant (`#2F3336`)**: Structural hairline dividers and borders.
 
-### Error
-- **Error (`#FF453A`)** and **Error Container (`#3A1514`)**: Red-tinted error glass banners and failed-download retry orbs.
+### Semantic
+- **Success (`#00BA7C`)**: Completed download check and border (`18%` alpha fill).
+- **Error (`#F4212E`)**, **Error Container (`#330C10`)**, **On Error Container (`#FFB3B8`)**: Error banners and failed-download retry orbs.
 
 ## Typography
 
@@ -201,35 +207,35 @@ MOVRA blends the optical clarity and tactile floating geometry of Liquid Glass w
 - **Body**: `16sp/24sp`, `14sp/21sp`, `13sp/19sp`
 - **Label**: `14sp/20sp`, `12sp/16sp`, `11sp/16sp` (`tnum`)
 
-**Wordmark:** `MOVRA` in tracked uppercase (`labelLarge`, Bold, `5.2sp` letter spacing) followed by a `4dp` white-silver dot.
+**Wordmark:** `MOVRA` in tracked uppercase (`labelLarge`, Bold, `5.2sp` letter spacing) followed by a `4dp` dot.
 
-## Liquid Glass Primitives (`ui/components/LiquidGlass.kt`)
+## Surface & Control Primitives (`ui/components/LiquidGlass.kt`)
 
-All primitives are pure Jetpack Compose (API 29+):
+All public composable signatures remain backwards-compatible, re-skinned to flat Lights Out geometry:
 
-1. **`LiquidGlassBackdrop`**: `#070709` base with two radial ambient slate pools (`AmbientTopPool`, `AmbientBottomPool`) drawn via `drawBehind`. Provides soft cool luminance behind translucent controls.
-2. **`LiquidGlassSurface`**: Layered translucent container (`RoundedCornerShape(24.dp)` default) with tinted glass fill (`#18181E` @ `64%`), vertical top-sheen specular highlight over the upper 42%, and a directional `0.85dp` gradient rim (`SpecularWhite` catchlight top-left fading to `RimNeutralTint` bottom-right).
-3. **`LiquidGlassPill`**: `CircleShape` capsule with directional specular rim, smooth animated emerald/obsidian selected state (`#132E1C` @ `86%` with `#30D158` rim glint), and spring press scale (`0.95f`) + `CLOCK_TICK` haptic when clickable.
-4. **`LiquidGlassOrb`**: Circular floating glass button (`48dp` default) with top specular crescent, directional `0.85dp` gradient rim, spring press scale (`0.93f`), and `CLOCK_TICK` haptic feedback.
+1. **`LiquidGlassBackdrop`**: Solid pure `#000000` OLED background.
+2. **`LiquidGlassSurface`**: Flat `#16181C` surface (`RoundedCornerShape(24.dp)` default) with a crisp `0.5dp` `#2F3336` border.
+3. **`LiquidGlassPill`**: Flat `CircleShape` capsule — unselected `#202327` with `0.5dp` `#2F3336` border; selected `#0C2B42` with `1dp` `#1D9BF0` border. Spring press scale (`0.95f`) + `CLOCK_TICK` haptic when clickable.
+4. **`LiquidGlassOrb`**: Flat circular button (`48dp` default, `#16181C` fill, `0.75dp` `#2F3336` border), spring press scale (`0.93f`), and `CLOCK_TICK` haptic feedback.
 
 ## Components
 
-- **`MovraButton`**: Crisp `CircleShape` capsule luminous button (`52dp` min height). White-silver fill with top specular sheen, directional rim, spring press (`0.96f`), and `CLOCK_TICK` haptic.
-- **`MovraEmptyState`**: Centered `72dp` Liquid Glass orb icon well, `titleMedium` heading, `bodyMedium` description, and optional `MovraButton` CTA.
-- **`MovraErrorBanner`**: Error-tinted Liquid Glass container (`RoundedCornerShape(20.dp)`) with directional error rim, alert icon, message, and Retry action.
-- **`MovraDownloadButton`**: Refractive `48dp` Liquid Glass orb on top of media plates:
-  - Idle: translucent dark glass (`#18181E` @ `66%`), top crescent sheen, directional white rim, white download arrow.
-  - Queued: emerald `MovraSpinner`.
-  - Downloading: smooth animated emerald (`#30D158`) progress arc over translucent white track with tabular percent text.
-  - Done: emerald-tinted obsidian glass disc (`#132E1C` @ `80%`) with emerald rim and luminous emerald check glyph.
-  - Failed: error-tinted glass disc with retry glyph.
+- **`MovraButton`**: Solid capsule (`CircleShape`, `52dp` min height). `#EFF3F4` fill, `#0F1419` bold label text, flat (no sheen/shadow/border), spring press (`0.96f`), and `CLOCK_TICK` haptic.
+- **`MovraEmptyState`**: Centered `64dp` circle well (`#16181C`, `1dp` `#2F3336` border), `titleMedium` heading, `bodyMedium` description, and optional `MovraButton` CTA.
+- **`MovraErrorBanner`**: Flat `#330C10` banner (`RoundedCornerShape(16.dp)`) with `1dp` `#F4212E` @ `40%` border, alert icon, message, and Retry action.
+- **`MovraDownloadButton`**: Crisp flat `48dp` circular overlay button on top of media plates:
+  - Idle: translucent `#000000` @ `68%` fill, `1dp` white/`22%` border, white download arrow.
+  - Queued: `#1D9BF0` `MovraSpinner`.
+  - Downloading: `#1D9BF0` progress arc over white/`25%` track with white tabular percent text.
+  - Done: `#00BA7C` @ `18%` fill with `1dp` `#00BA7C` border and check glyph.
+  - Failed: `#330C10` fill with `1dp` `#F4212E` @ `50%` border and retry glyph.
   - Interaction: spring press (`0.93f`) + `CLOCK_TICK` haptic.
-- **`MovraFloatingButton`**: Floating Liquid Glass orb — `56dp` translucent glass disc inside a `64dp` touch target, soft offset shadow (`10dp` elevation), directional specular top catchlight + `0.85dp` rim, spring press (`0.93f`) + `CLOCK_TICK` haptic.
+- **`MovraFloatingButton`**: Solid X Blue (`#1D9BF0`) floating action button — `56dp` `CircleShape` inside a `64dp` touch target, pure `#FFFFFF` icon, subtle `4dp` shadow, spring press (`0.93f`) + `CLOCK_TICK` haptic.
 
 ## Elevation & Motion
 
-- **Depth**: Layered translucency, directional `0.85dp` gradient rims, specular top catchlights, and soft ambient shadows only on truly floating orbs (`MovraFloatingButton`).
-- **Press Physics**: `spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)` scaling to `0.93f` (orbs), `0.95f` (pills), `0.96f` (primary capsule buttons).
+- **Depth**: Flat surfaces with hairline `#2F3336` borders; subtle `4dp` shadow only on the floating action button (`MovraFloatingButton`).
+- **Press Physics**: `spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)` scaling to `0.93f` (orbs/FAB), `0.95f` (pills), `0.96f` (primary capsule buttons).
 - **Color Transitions**: `tween(180ms, FastOutSlowInEasing)` for state shifts; `tween(220ms, FastOutSlowInEasing)` for download arc sweep.
 - **Haptics**: `HapticFeedbackConstants.CLOCK_TICK` on interactive presses.
 
@@ -240,19 +246,17 @@ All primitives are pure Jetpack Compose (API 29+):
 - `medium`: `18dp`
 - `large`: `22dp`
 - `extraLarge`: `28dp`
-- Pills, primary buttons, download orbs, and floating orbs: `CircleShape`.
+- Pills, primary buttons, download buttons, and FAB: `CircleShape`.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep the canvas always dark (`#070709`) with light status/navigation bar appearance disabled — including in the launch theme (`Theme.Movra`).
-- **Do** reserve Emerald (`#30D158`) for downloads, progress, completion, selected glass states, and subtle rim glints.
-- **Do** use `LiquidGlassSurface`, `LiquidGlassPill`, and `LiquidGlassOrb` for floating chrome and interactive controls.
+- **Do** keep the canvas pure OLED black (`#000000`) with light status/navigation bar appearance disabled — including in `Theme.Movra`.
+- **Do** use hairline `#2F3336` borders (`0.5dp–1dp`) to separate cards and interactive pills.
+- **Do** use solid `#EFF3F4` capsule buttons with `#0F1419` bold text for primary CTAs and `#1D9BF0` for the floating action button and active accents.
 - **Do** keep touch targets `>= 48dp` and text contrast `>= 4.5:1`.
-- **Do** pair tactile spring scale animations with `CLOCK_TICK` haptics on interactive glass controls.
 
 ### Don't:
-- **Don't** introduce third-party blur/glass libraries; keep everything pure Compose API 29+.
-- **Don't** flood large surfaces with solid emerald; keep glass dark and translucent so `#F5F5F7` type reads effortlessly.
-- **Don't** skip specular catchlights or directional rims on glass surfaces — they are what distinguish Liquid Glass from flat translucent cards.
-- **Don't** mix warm/tinted legacy accents into neutral obsidian chrome.
+- **Don't** add ambient radial pools, glossy top-sheen gradients, or drop shadows on cards.
+- **Don't** flood large surfaces with solid `#1D9BF0`; reserve X Blue for interactive accents, selected borders, progress arcs, and the FAB.
+- **Don't** break existing public composable signatures in `LiquidGlass.kt` or `MovraComponents.kt`.

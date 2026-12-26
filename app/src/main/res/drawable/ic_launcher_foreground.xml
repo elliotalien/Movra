@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- MOVRA launcher foreground: folded-M downward capture mark above an emerald receiving tray. -->
+<!-- MOVRA launcher foreground: folded-M downward capture mark above an X Blue receiving tray. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Crisp white-silver folded-M downward chevron (uniform 3.8u stroke, sharp architectural tips) -->
+    <!-- Crisp #E7E9EA folded-M downward chevron (uniform 3.8u stroke, sharp architectural tips) -->
     <path
-        android:fillColor="#F5F5F7"
+        android:fillColor="#E7E9EA"
         android:fillType="evenOdd"
         android:pathData="M37.5,29 L54,45.5 L70.5,29 L70.5,50.5 L54,67 L37.5,50.5 Z M41.3,38.2 L54,50.9 L66.7,38.2 L66.7,48.9 L54,61.6 L41.3,48.9 Z" />
-    <!-- Emerald open horizontal receiving tray -->
+    <!-- X Blue (#1D9BF0) open horizontal receiving tray -->
     <path
-        android:fillColor="#30D158"
+        android:fillColor="#1D9BF0"
         android:pathData="M34,66 H38 V71 H70 V66 H74 V75 H34 Z" />
 </vector>

@@ -34,8 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
@@ -88,22 +86,6 @@ fun MovraButton(
         ),
         label = "movraButtonScale",
     )
-    val rimBrush = if (enabled) {
-        Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.72f),
-                Color.White.copy(alpha = 0.24f),
-                Color(0xFFCFB8BC).copy(alpha = 0.28f),
-            ),
-        )
-    } else {
-        Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.14f),
-                Color.White.copy(alpha = 0.04f),
-            ),
-        )
-    }
 
     Button(
         onClick = {
@@ -118,7 +100,7 @@ fun MovraButton(
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
         modifier = modifier
@@ -126,30 +108,12 @@ fun MovraButton(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-            }
-            .clip(CircleShape)
-            .drawBehind {
-                if (enabled) {
-                    val sheenHeight = size.height * 0.44f
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.26f),
-                                Color.Transparent,
-                            ),
-                            startY = 0f,
-                            endY = sheenHeight,
-                        ),
-                        size = size.copy(height = sheenHeight),
-                    )
-                }
-            }
-            .border(width = 0.85.dp, brush = rimBrush, shape = CircleShape),
+            },
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
         )
     }
 }
@@ -170,24 +134,20 @@ fun MovraEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        LiquidGlassSurface(
-            modifier = Modifier.size(72.dp),
-            shape = CircleShape,
-            tintColor = Color(0xFF1E1E25).copy(alpha = 0.72f),
-            highlightAlpha = 0.22f,
-            borderAlpha = 0.28f,
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF16181C), CircleShape)
+                .border(width = 1.dp, color = Color(0xFF2F3336), shape = CircleShape),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier.matchParentSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                MovraIcon(
-                    icon = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    size = 28.dp,
-                )
-            }
+            MovraIcon(
+                icon = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                size = 28.dp,
+            )
         }
         Spacer(modifier = Modifier.height(20.dp))
         Text(
@@ -223,22 +183,14 @@ fun MovraErrorBanner(
 ) {
     val errorColor = MaterialTheme.colorScheme.error
     val contentColor = MaterialTheme.colorScheme.onErrorContainer
-    val rimBrush = Brush.linearGradient(
-        colors = listOf(
-            errorColor.copy(alpha = 0.44f),
-            Color.White.copy(alpha = 0.14f),
-            errorColor.copy(alpha = 0.18f),
-        ),
-    )
+    val shape = RoundedCornerShape(16.dp)
 
-    LiquidGlassSurface(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .border(width = 0.85.dp, brush = rimBrush, shape = RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        tintColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
-        highlightAlpha = 0.14f,
-        borderAlpha = 0f,
+            .clip(shape)
+            .background(Color(0xFF330C10), shape)
+            .border(width = 1.dp, color = errorColor.copy(alpha = 0.40f), shape = shape),
     ) {
         Row(
             modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
