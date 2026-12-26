@@ -1,8 +1,16 @@
 package com.movra.android.ui
 
+import android.view.HapticFeedbackConstants
 import android.widget.Toast
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -17,18 +25,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.Text
 import com.movra.android.domain.DownloadState
 import com.movra.android.domain.DownloadStatus
 import com.movra.android.domain.FileNames
@@ -41,10 +51,12 @@ import java.time.Instant
 import kotlin.math.roundToInt
 
 /**
- * Plain viewer download control. Idle: white download glyph. Downloading:
- * white progress arc with tap-to-cancel. Done: white check (never shown for
- * cached/streamed content — only after a real user-initiated save). Failed:
- * retry glyph.
+ * Full-screen viewer download control styled as a refractive Obsidian Dark
+ * Liquid Glass orb with a top specular crescent, directional rim, spring press
+ * scale, and CLOCK_TICK haptic feedback. Idle: white download glyph. Queued:
+ * emerald spinner. Downloading: emerald progress arc with tap-to-cancel. Done:
+ * emerald check (only after a real user-initiated save or for already-saved
+ * media). Failed: white retry glyph.
  */
 @Composable
 internal fun MediaDownloadButton(
@@ -110,11 +122,67 @@ internal fun MediaDownloadButton(
         else -> "Download original"
     }
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val view = LocalView.current
+    val enabled = status != DownloadStatus.DONE
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.93f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "mediaDownloadOrbScale",
+    )
+    val tintColor = Color(0xFF141418).copy(alpha = 0.72f)
+    val borderAlpha = 0.26f
+    val rimBrush = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = borderAlpha),
+            Color.White.copy(alpha = borderAlpha * 0.36f),
+            Color.White.copy(alpha = borderAlpha * 0.10f),
+            Color.White.copy(alpha = borderAlpha * 0.24f),
+        ),
+    )
+    val emerald = MaterialTheme.colorScheme.tertiary
+
     Box(
         modifier = modifier
             .size(48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(CircleShape)
-            .clickable(enabled = status != DownloadStatus.DONE, role = Role.Button, onClickLabel = clickLabel) {
+            .background(tintColor, CircleShape)
+            .drawBehind {
+                val sheenHeight = size.height * 0.44f
+                drawOval(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.22f),
+                            Color.White.copy(alpha = 0.05f),
+                            Color.Transparent,
+                        ),
+                        startY = 0f,
+                        endY = sheenHeight,
+                    ),
+                    topLeft = Offset(size.width * 0.12f, size.height * 0.03f),
+                    size = size.copy(
+                        width = size.width * 0.76f,
+                        height = sheenHeight,
+                    ),
+                )
+            }
+            .border(width = 0.85.dp, brush = rimBrush, shape = CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClickLabel = clickLabel,
+            ) {
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 val downloadManager = MediaRuntime.downloadManager ?: return@clickable
                 when (status) {
                     DownloadStatus.FAILED -> downloadManager.retry(request.fileId)
@@ -143,28 +211,28 @@ internal fun MediaDownloadButton(
             DownloadStatus.DONE -> MovraIcon(
                 icon = MovraIcon.Check,
                 contentDescription = null,
-                size = 22.dp,
-                tint = Color.White,
+                size = 20.dp,
+                tint = emerald,
             )
             DownloadStatus.FAILED -> MovraIcon(
                 icon = MovraIcon.Retry,
                 contentDescription = null,
-                size = 22.dp,
+                size = 20.dp,
                 tint = Color.White,
             )
             DownloadStatus.QUEUED -> MovraSpinner(
-                color = Color.White.copy(alpha = 0.9f),
+                color = emerald,
                 size = 20.dp,
                 strokeWidth = 2.dp,
             )
             DownloadStatus.DOWNLOADING -> {
                 val progress = percent ?: 0
-                Canvas(modifier = Modifier.size(24.dp)) {
+                Canvas(modifier = Modifier.size(22.dp)) {
                     val stroke = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
                     val inset = stroke.width / 2f
                     val arcSize = Size(size.width - stroke.width, size.height - stroke.width)
                     drawArc(
-                        color = Color.White.copy(alpha = 0.28f),
+                        color = Color.White.copy(alpha = 0.24f),
                         startAngle = -90f,
                         sweepAngle = 360f,
                         useCenter = false,
@@ -173,7 +241,7 @@ internal fun MediaDownloadButton(
                         style = stroke,
                     )
                     drawArc(
-                        color = Color.White,
+                        color = emerald,
                         startAngle = -90f,
                         sweepAngle = 360f * (progress / 100f),
                         useCenter = false,
@@ -186,7 +254,7 @@ internal fun MediaDownloadButton(
             else -> MovraIcon(
                 icon = MovraIcon.Download,
                 contentDescription = null,
-                size = 22.dp,
+                size = 20.dp,
                 tint = Color.White,
             )
         }

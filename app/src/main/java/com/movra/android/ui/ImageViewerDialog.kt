@@ -8,15 +8,11 @@ import android.net.Uri
 import android.widget.ImageView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,10 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -47,6 +41,7 @@ import com.movra.android.domain.MediaRequest
 import com.movra.android.domain.MediaRuntime
 import com.movra.android.domain.SaveKind
 import com.movra.android.domain.TdImage
+import com.movra.android.ui.components.LiquidGlassOrb
 import com.movra.android.ui.components.MovraIcon
 import com.movra.android.ui.components.MovraSpinner
 import kotlinx.coroutines.CancellationException
@@ -243,32 +238,23 @@ internal fun ImageViewerScreen(
                 .padding(end = 10.dp, top = 6.dp),
         )
 
-        Box(
+        LiquidGlassOrb(
+            onClick = onDismiss,
+            contentDescription = "Close",
+            size = 48.dp,
+            tintColor = Color(0xFF141418).copy(alpha = 0.72f),
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .then(Modifier.displayCutoutPadding())
                 .statusBarsPadding()
-                .padding(start = 10.dp, top = 6.dp)
-                .size(48.dp)
-                .clip(CircleShape)
-                .clickable(role = Role.Button, onClick = onDismiss),
-            contentAlignment = Alignment.Center,
+                .padding(start = 10.dp, top = 6.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.34f))
-                    .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                MovraIcon(
-                    icon = MovraIcon.Close,
-                    contentDescription = "Close",
-                    size = 18.dp,
-                    tint = Color.White,
-                )
-            }
+            MovraIcon(
+                icon = MovraIcon.Close,
+                contentDescription = null,
+                size = 18.dp,
+                tint = Color.White,
+            )
         }
     }
 }

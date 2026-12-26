@@ -1,11 +1,14 @@
 package com.movra.android.ui
 
 import android.net.Uri
+import android.view.HapticFeedbackConstants
 import android.view.TextureView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,12 +16,12 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,7 +39,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,9 +60,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -89,6 +93,8 @@ import com.movra.android.data.formatPlaybackSpeed
 import com.movra.android.domain.MediaRequest
 import com.movra.android.domain.MediaRuntime
 import com.movra.android.domain.SaveKind
+import com.movra.android.ui.components.LiquidGlassOrb
+import com.movra.android.ui.components.LiquidGlassPill
 import com.movra.android.ui.components.MovraIcon
 import com.movra.android.ui.components.MovraSpinner
 import kotlinx.coroutines.delay
@@ -335,18 +341,15 @@ internal fun VideoPlayerScreen(
             exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.94f),
             modifier = Modifier.align(Alignment.Center),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.38f))
-                    .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
-                    .clickable(role = Role.Button) { togglePlayPause() },
-                contentAlignment = Alignment.Center,
+            LiquidGlassOrb(
+                onClick = { togglePlayPause() },
+                contentDescription = if (finished) "Replay" else "Play",
+                size = 72.dp,
+                tintColor = Color(0xFF141418).copy(alpha = 0.72f),
             ) {
                 MovraIcon(
                     icon = if (finished) MovraIcon.Retry else MovraIcon.Play,
-                    contentDescription = if (finished) "Replay" else "Play",
+                    contentDescription = null,
                     modifier = if (finished) Modifier else Modifier.offset(x = 1.5.dp),
                     size = if (finished) 26.dp else 28.dp,
                     tint = Color.White,
@@ -399,32 +402,23 @@ internal fun VideoPlayerScreen(
                         .padding(end = 10.dp, top = 6.dp),
                 )
 
-                Box(
+                LiquidGlassOrb(
+                    onClick = onDismiss,
+                    contentDescription = "Close",
+                    size = 48.dp,
+                    tintColor = Color(0xFF141418).copy(alpha = 0.72f),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .then(Modifier.displayCutoutPadding())
                         .statusBarsPadding()
-                        .padding(start = 10.dp, top = 6.dp)
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .clickable(role = Role.Button, onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
+                        .padding(start = 10.dp, top = 6.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.34f))
-                            .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        MovraIcon(
-                            icon = MovraIcon.Close,
-                            contentDescription = "Close",
-                            size = 18.dp,
-                            tint = Color.White,
-                        )
-                    }
+                    MovraIcon(
+                        icon = MovraIcon.Close,
+                        contentDescription = null,
+                        size = 18.dp,
+                        tint = Color.White,
+                    )
                 }
 
                 if (prepared && error == null) {
@@ -484,12 +478,28 @@ internal fun VideoPlayerScreen(
                                 )
                             }
                             Spacer(modifier = Modifier.width(4.dp))
+                            val speedInteraction = remember { MutableInteractionSource() }
+                            val speedPressed by speedInteraction.collectIsPressedAsState()
+                            val speedScale by animateFloatAsState(
+                                targetValue = if (speedPressed) 0.95f else 1f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                                label = "speedPillScale",
+                            )
+                            val speedView = LocalView.current
                             Box(
                                 modifier = Modifier
                                     .height(48.dp)
                                     .widthIn(min = 48.dp)
                                     .clip(CircleShape)
-                                    .clickable(role = Role.Button) {
+                                    .clickable(
+                                        interactionSource = speedInteraction,
+                                        indication = null,
+                                        role = Role.Button,
+                                    ) {
+                                        speedView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                         val cycle = listOf(1.0f, 1.25f, 1.5f, 2.0f, 0.5f, 0.75f)
                                         val idx = cycle.indexOf(playbackSpeed)
                                         val next = if (idx >= 0) cycle[(idx + 1) % cycle.size] else 1.0f
@@ -498,17 +508,12 @@ internal fun VideoPlayerScreen(
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color.Black.copy(alpha = 0.34f))
-                                        .border(
-                                            1.dp,
-                                            Color.White.copy(alpha = 0.18f),
-                                            RoundedCornerShape(8.dp),
-                                        )
-                                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                                    contentAlignment = Alignment.Center,
+                                LiquidGlassPill(
+                                    selected = false,
+                                    modifier = Modifier.graphicsLayer {
+                                        scaleX = speedScale
+                                        scaleY = speedScale
+                                    },
                                 ) {
                                     Text(
                                         text = formatPlaybackSpeed(playbackSpeed),
@@ -521,6 +526,7 @@ internal fun VideoPlayerScreen(
                                             fontWeight = FontWeight.Medium,
                                             fontFeatureSettings = "tnum",
                                         ),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                     )
                                 }
                             }
