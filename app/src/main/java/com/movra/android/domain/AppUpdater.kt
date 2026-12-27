@@ -132,7 +132,7 @@ open class ReleaseFetcher(
 
     companion object {
         const val DEFAULT_RELEASE_URL =
-            "https://api.github.com/repos/elliotalien/updates/releases/latest"
+            "https://api.github.com/repos/elliotalien/movra/releases/latest"
         private const val MAX_JSON_BYTES = 1024 * 1024
     }
 }
