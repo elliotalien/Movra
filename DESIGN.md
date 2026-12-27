@@ -209,14 +209,15 @@ MOVRA uses X.com's razor-clean Lights Out OLED dark aesthetic. The canvas is pur
 
 **Wordmark:** `MOVRA` in tracked uppercase (`labelLarge`, Bold, `5.2sp` letter spacing) followed by a `4dp` dot.
 
-## Surface & Control Primitives (`ui/components/LiquidGlass.kt`)
+## Surface & Control Primitives (`ui/theme/Theme.kt`, `ui/components/`)
 
-All public composable signatures remain backwards-compatible, re-skinned to flat Lights Out geometry:
-
-1. **`LiquidGlassBackdrop`**: Solid pure `#000000` OLED background.
-2. **`LiquidGlassSurface`**: Flat `#16181C` surface (`RoundedCornerShape(24.dp)` default) with a crisp `0.5dp` `#2F3336` border.
-3. **`LiquidGlassPill`**: Flat `CircleShape` capsule — unselected `#202327` with `0.5dp` `#2F3336` border; selected `#0C2B42` with `1dp` `#1D9BF0` border. Spring press scale (`0.95f`) + `CLOCK_TICK` haptic when clickable.
-4. **`LiquidGlassOrb`**: Flat circular button (`48dp` default, `#16181C` fill, `0.75dp` `#2F3336` border), spring press scale (`0.93f`), and `CLOCK_TICK` haptic feedback.
+`MovraTheme` applies the pure `#000000` OLED canvas and the Lights Out color
+scheme above (always dark), with `isAppearanceLightStatusBars = false` and
+`isAppearanceLightNavigationBars = false`. Surfaces use the rounded shape scale
+with `0.5dp–1dp` `#2F3336` hairline borders, and interactive pills and orbs
+follow the same flat geometry. Spring press scaling and `CLOCK_TICK` haptics
+are implemented in `MovraButton`, `MovraDownloadButton`, and
+`MovraFloatingButton`.
 
 ## Components
 
@@ -259,4 +260,4 @@ All public composable signatures remain backwards-compatible, re-skinned to flat
 ### Don't:
 - **Don't** add ambient radial pools, glossy top-sheen gradients, or drop shadows on cards.
 - **Don't** flood large surfaces with solid `#1D9BF0`; reserve X Blue for interactive accents, selected borders, progress arcs, and the FAB.
-- **Don't** break existing public composable signatures in `LiquidGlass.kt` or `MovraComponents.kt`.
+- **Don't** break existing public composable signatures in `MovraComponents.kt` or `MovraDownloadButton.kt`.

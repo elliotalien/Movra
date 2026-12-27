@@ -31,7 +31,8 @@ signing.keyAlias=...
 signing.keyPassword=...
 ```
 
-Without them, `assembleRelease` produces an unsigned APK.
+Without them, `assembleRelease` falls back to the debug signing key (fine for
+local installs, not for distribution).
 
 ## Build
 
@@ -39,7 +40,7 @@ Without them, `assembleRelease` produces an unsigned APK.
 # from the repository root:
 ./gradlew :app:testDebugUnitTest   # JVM unit tests
 ./gradlew :app:assembleDebug       # debug APK (all ABIs, for emulator + devices)
-./gradlew :app:assembleRelease     # release APK (arm64-v8a + armeabi-v7a)
+./gradlew :app:assembleRelease     # release APK (arm64-v8a)
 ```
 
 Install on a connected device/emulator:

@@ -1,20 +1,23 @@
 # MOVRA Android — QA provisioning
 
-## Test target (milestone 0 check, 2026-12-16)
+## Current status (2026-12-27, v1.0.0)
 
-- `adb devices`: **no physical device attached**.
-- Emulator: not installed yet. Requires a system image (~1.5 GB) plus an
-  `x86_64` build of `libtdjson.so` in the pinned TDLib AAR — decide when the
-  AAR source is pinned (Task 2).
-- Until a target exists, verification is limited to JVM unit tests and
-  `assembleDebug`. On-device checks (sign-in, downloads, resume) are blocked.
+- `./gradlew :app:testDebugUnitTest :app:assembleDebug`: **passing** — 128 JVM
+  unit tests across 23 suites, 0 failures; debug APK builds successfully.
+  `JAVA_HOME` must point at a JDK 17 (e.g. `/home/elliot/opt/jdk-17`).
+- `adb devices`: **no physical device attached**, and no emulator installed.
+- Until a target exists, verification is limited to JVM unit tests and APK
+  assembly. On-device checks (sign-in, downloads, resume, MediaStore saves)
+  remain blocked.
+- `local.properties` on this machine has `sdk.dir`, `api.id`, and `api.hash`
+  (gitignored); CI supplies credentials via `MOVRA_API_ID` / `MOVRA_API_HASH`.
 
 ## Fixtures still needed
 
-- [ ] Physical ARM64 Android 10+ phone via USB debugging, **or** emulator decision above
+- [ ] Physical ARM64 Android 10+ phone via USB debugging, **or** an emulator
+      with an `x86_64` build of `libtdjson.so` in the pinned TDLib AAR
 - [ ] Telegram account for interactive sign-in (phone + code; 2FA if enabled)
 - [ ] Access to one restricted-saving channel/group for download QA
-- [ ] `api.id` / `api.hash` in `local.properties` (from my.telegram.org)
 
 ## Manual checks log
 
